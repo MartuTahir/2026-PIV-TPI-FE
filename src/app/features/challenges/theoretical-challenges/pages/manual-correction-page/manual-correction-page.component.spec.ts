@@ -1997,6 +1997,21 @@ describe('ManualCorrectionPageComponent', () => {
       expect(acceptButton(fixture)?.disabled).toBe(false);
     });
 
+    it('says the AI was not applied, not that it failed, when a new analysis did not use it', () => {
+      pendingValue.set([
+        answer({
+          suggestion: suggestion(),
+          reanalysis: offered({ status: 'NOT_APPLIED', count: 0 }),
+        }),
+      ]);
+
+      const fixture = render('content-1');
+
+      expect(text(fixture)).toContain('La IA no se aplicó. Se mantiene la sugerencia anterior.');
+      expect(text(fixture)).not.toContain('No se pudo hacer el nuevo análisis');
+      expect(acceptButton(fixture)?.disabled).toBe(false);
+    });
+
     it('notes a suggestion that came from a new analysis, with the count as it comes', () => {
       pendingValue.set([
         answer({
@@ -2436,11 +2451,64 @@ describe('ManualCorrectionPageComponent', () => {
           expect(service.reload.mock.calls.length - calls).toBeLessThanOrEqual(1);
           expect(keyTermsButton(fixture)?.disabled).toBe(false);
           expect(host(fixture).querySelector('[data-key-terms-open] ~ generic-spinner')).toBeNull();
-          // The wait of a suggestion is not the wait of a new analysis: its card says nothing.
-          expect(text(fixture)).not.toContain('Está tardando más de lo esperado');
+          // The wait of a suggestion is not the wait of a new analysis: that card says nothing...
+          expect(text(fixture)).not.toContain('actualizar el estado más tarde');
+          // ...but the note of the suggestion says it is taking long, with a way to read it again.
+          expect(host(fixture).querySelector('[data-ai-note]')?.textContent).toContain(
+            'Está tardando más de lo esperado: podés corregirla a mano mientras tanto.',
+          );
+          expect(host(fixture).querySelector('[data-suggestion-refresh]')).not.toBeNull();
         } finally {
           vi.useRealTimers();
         }
+      });
+
+      it('reads the queue again and waits from zero when the professor refreshes it', () => {
+        vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+        try {
+          pendingValue.set([onItsWay()]);
+          const fixture = render('content-1');
+          vi.advanceTimersByTime(180_000);
+          fixture.detectChanges();
+          service.reload.mockClear();
+
+          host(fixture)
+            .querySelector<HTMLButtonElement>('[data-suggestion-refresh] button')
+            ?.click();
+          fixture.detectChanges();
+
+          expect(service.reload).toHaveBeenCalledTimes(1);
+          expect(host(fixture).querySelector('[data-suggestion-refresh]')).toBeNull();
+          vi.advanceTimersByTime(5_000);
+          expect(service.reload).toHaveBeenCalledTimes(2);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+    });
+
+    describe('when the AI could not grade an answer', () => {
+      it('says why in the note under the answer, then to grade it by hand', () => {
+        pendingValue.set([
+          answer({
+            suggestion: suggestion({
+              status: 'UNAVAILABLE',
+              correct: null,
+              suggestedPoints: null,
+              reviewReason: null,
+              aiOutcome: null,
+              score: null,
+              justification: null,
+              unavailableReason: 'TEACHER_KEY_SUSPENDED',
+            }),
+          }),
+        ]);
+
+        const fixture = render('content-1');
+
+        expect(
+          host(fixture).querySelector('[data-ai-note]')?.textContent?.replace(/\s+/g, ' ').trim(),
+        ).toBe('Tu clave de IA está suspendida. Corregila a mano.');
       });
     });
   });

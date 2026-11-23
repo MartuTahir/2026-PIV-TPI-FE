@@ -1,7 +1,7 @@
 import type { Connection, Section } from '../data-access/roadmap/roadmap.models';
-import { isEditableActivity, withSubsections } from '../data-access/roadmap/roadmap.models';
+import { withSubsections } from '../data-access/roadmap/roadmap.models';
 import { ruleLeavesTyped } from './rule-tree';
-import { prerequisitePolicy } from './prerequisite-policy';
+import { canBePrerequisite, canHavePrerequisites, prerequisitePolicy } from './prerequisite-policy';
 import { connectionsWithoutBoundary, prerequisitesOf } from './unlock-rules';
 
 /** What an element of the picker is: a node or a whole section (unit or subsection). */
@@ -49,26 +49,40 @@ export const NO_PREREQUISITE_OPTIONS: PrerequisiteOptions = { sections: [], elem
  * node of the course but the node itself, plus every unit and subsection as an element of its own.
  *
  * Excluded: boundary nodes (a start/end is system bookkeeping), optional nodes (the student is not
- * asked for them) and the node the rule belongs to. A candidate that would close a `requires`
+ * asked for them), life-recovery nodes (only offered with no lives, they never block anything) and
+ * the node the rule belongs to. A life-recovery owner requires nothing, so it is offered nothing
+ * but what it already has saved, to take it out. A candidate that would close a `requires`
  * cycle comes `blocked`, except a prerequisite saved before, which is always offered so it can be
  * taken out of the rule. A section that holds the node is blocked too: requiring it would ask the
  * node to be completed before itself.
+ *
+ * `ownerMayRequire` is whether the owner may take prerequisites, for an editor whose lives policy
+ * is not saved yet: a recovery node switched back to a standard one is offered everything again,
+ * and a standard one being turned into a recovery one only what it has saved. Left out, it comes
+ * from the saved policy of the owner.
  */
 export function prerequisiteOptionsOf(
   sections: readonly Section[],
   connections: readonly Connection[],
   ownerNodeId: string,
+  ownerMayRequire?: boolean,
 ): PrerequisiteOptions {
   const saved = savedElementsOf(sections, connections, ownerNodeId);
   const elements: PrerequisiteOption[] = [];
   const policy = prerequisitePolicy(sections, connections);
-  const hasOwner = withSubsections(sections).some(section =>
-    section.activities.some(node => node.id === ownerNodeId),
-  );
+  const owner = withSubsections(sections)
+    .flatMap(section => section.activities)
+    .find(node => node.id === ownerNodeId);
+  const hasOwner = owner !== undefined;
+  const mayRequire = ownerMayRequire ?? (!owner || canHavePrerequisites(owner));
+  if (!mayRequire) return savedOnlyOptions(sections, saved);
   const savedKey = (kind: PrerequisiteOptionKind, id: string): string => `${kind}:${id}`;
   const blockedFor = (kind: PrerequisiteOptionKind, id: string): boolean => {
+    // The saved policy of the owner does not count here: whether it may require is decided above.
     const wouldReject = hasOwner
-      ? !policy({ kind: 'node', id: ownerNodeId }, { kind, id }).allowed
+      ? policy({ kind: 'node', id: ownerNodeId }, { kind, id }).reasons.some(
+          reason => reason !== 'recoveryOwner',
+        )
       : false;
     return wouldReject && !saved.has(savedKey(kind, id));
   };
@@ -87,8 +101,7 @@ export function prerequisiteOptionsOf(
         .filter(
           activity =>
             activity.id !== ownerNodeId &&
-            ((isEditableActivity(activity) && activity.isMandatory) ||
-              saved.has(savedKey('node', activity.id))),
+            (canBePrerequisite(activity) || saved.has(savedKey('node', activity.id))),
         )
         .map((activity): PrerequisiteOption => ({
           id: activity.id,
@@ -148,6 +161,25 @@ function sectionChainTo(sections: readonly Section[], targetId: string): Set<str
   return chain;
 }
 
+/**
+ * The picker of a node that may only take prerequisites out (a life-recovery node that still has
+ * some): only the selected elements stay, inside the sections that hold them. A section kept only
+ * to hold a selected node is blocked, so nothing new can be picked.
+ */
+export function onlySelectedPrerequisites(
+  sections: readonly PrerequisiteSection[],
+  selected: ReadonlySet<string>,
+): PrerequisiteSection[] {
+  return sections.flatMap(section => {
+    const nodes = section.nodes.filter(node => selected.has(node.id));
+    const children = onlySelectedPrerequisites(section.sections, selected);
+    const own = selected.has(section.element.id);
+    if (!own && nodes.length === 0 && children.length === 0) return [];
+    const element = own ? section.element : { ...section.element, blocked: true };
+    return [{ element, nodes, sections: children }];
+  });
+}
+
 /** Name of the given element among the offered ones, or its id when the roadmap no longer has it. */
 export function optionNameOf(options: PrerequisiteOptions, elementId: string): string {
   return options.elements.find(element => element.id === elementId)?.name ?? elementId;
@@ -195,6 +227,48 @@ function savedElementsOf(
       id => `node:${id}`,
     ),
   );
+}
+
+/**
+ * The offer of an owner that may require nothing (a life-recovery node): only what it has saved.
+ * Saved elements stay selectable, so an old prerequisite can still be taken out; only a section kept
+ * just to hold a saved node comes blocked, so nothing new is picked.
+ */
+function savedOnlyOptions(
+  sections: readonly Section[],
+  saved: ReadonlySet<string>,
+): PrerequisiteOptions {
+  const elements: PrerequisiteOption[] = [];
+  const build = (list: readonly Section[], parentPath: string): PrerequisiteSection[] =>
+    list.flatMap(section => {
+      const own = saved.has(`section:${section.id}`);
+      const element: PrerequisiteOption = {
+        id: section.id,
+        kind: 'section',
+        name: section.name,
+        path: parentPath,
+        blocked: !own,
+      };
+      const nodes = section.activities
+        .filter(activity => saved.has(`node:${activity.id}`))
+        .map((activity): PrerequisiteOption => ({
+          id: activity.id,
+          kind: 'node',
+          name: activity.name,
+          path: '',
+          blocked: false,
+        }));
+      // Course order, as the full offer: the section, its nodes and then its subsections.
+      const start = elements.length;
+      elements.push(element, ...nodes);
+      const children = build(section.subsections ?? [], joinPath(parentPath, section.name));
+      if (!own && nodes.length === 0 && children.length === 0) {
+        elements.splice(start);
+        return [];
+      }
+      return [{ element, nodes, sections: children }];
+    });
+  return { sections: build(sections, ''), elements };
 }
 
 function joinPath(parent: string, name: string): string {

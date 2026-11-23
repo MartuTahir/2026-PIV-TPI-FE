@@ -38,6 +38,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { pollEvery } from '../../../../core/utils/poll-every';
+import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { cohortIdSignal } from '../../data-access/cohort-route';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
@@ -47,8 +48,12 @@ import { SectionsService } from '../../data-access/sections.service';
 import { findMaterialSection, materialSectionOrder } from '../../data-access/notebook-material';
 import {
   NotebookAddFailure,
+  NotebookPdfFailure,
   NotebookPending,
   NotebookState,
+  notebookPdfFailure,
+  notebookPdfFailureMax,
+  notebookPlanFailure,
 } from '../../ui/course-notebook/notebook.state';
 import {
   NOTEBOOK_CONVERSATION_TITLE_MAX,
@@ -57,8 +62,11 @@ import {
   NotebookNote,
   NotebookNoteRequest,
   NotebookKeyReason,
+  NotebookPdfRequest,
   NotebookProfile,
   NotebookSource,
+  SummaryPlan,
+  SummaryPlanInput,
   safeExternalUrl,
   isProcessing,
 } from '../../data-access/notebook.models';
@@ -125,7 +133,9 @@ import {
 import {
   NotebookSourceRequest,
   NotebookSourcesPanelComponent,
+  NotebookSourcesTab,
 } from '../../ui/course-notebook/notebook-sources-panel/notebook-sources-panel.component';
+import { NotebookPdfModalComponent } from '../../ui/course-notebook/notebook-pdf-modal/notebook-pdf-modal.component';
 
 /** How often the list is read again while a source is being processed. */
 export const NOTEBOOK_POLL_MS = 3_000;
@@ -233,6 +243,39 @@ export function addPayload(request: NotebookNewFile | NotebookNewLink): string {
   return `link:${request.url.trim()}`;
 }
 
+/** The file name of a downloaded PDF: its source name, with `.pdf` once. */
+export function pdfFileName(name: string): string {
+  const base = name.trim() || 'resumen';
+  return /\.pdf$/i.test(base) ? base : `${base}.pdf`;
+}
+
+/**
+ * The `Idempotency-Key` of a PDF request: a kept key only repeats the same try (after a network
+ * or server failure); another summary, name or layout is a new request with a new key.
+ */
+export function pdfKeyFor(
+  kept: string | null,
+  keptBody: string | null,
+  body: string,
+  newKey: () => string,
+): string {
+  return kept !== null && keptBody === body ? kept : newKey();
+}
+
+/** What a retouch changes of the plan on screen, to show it before the server answers. */
+function retouched(input: SummaryPlanInput): Partial<SummaryPlan> {
+  const sections = input.sections.filter(
+    (section): section is SummaryPlan['sections'][number] => 'uncovered' in section,
+  );
+  return {
+    title: input.title,
+    ...(input.level ? { level: input.level } : {}),
+    ...(input.emphasis ? { emphasis: input.emphasis } : {}),
+    ...(input.exclude ? { exclude: input.exclude } : {}),
+    ...(sections.length === input.sections.length ? { sections } : {}),
+  };
+}
+
 /**
  * "Mi cuaderno": the chat of the course agent, answering only from the sources the student
  * chooses, among the course material and their own. Container: owns the HTTP resources, the
@@ -255,6 +298,7 @@ export function addPayload(request: NotebookNewFile | NotebookNewLink): string {
     NotebookChatComponent,
     NotebookHistoryComponent,
     NotebookNoteModalComponent,
+    NotebookPdfModalComponent,
     NotebookSettingsDrawerComponent,
     NotebookLabelsModalComponent,
     NotebookSourceEditModalComponent,
@@ -290,6 +334,7 @@ export class CourseNotebookPageComponent {
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
+  private readonly exporter = inject(ExportService);
 
   /**
    * The course comes from the route: this page sits in a child of `:cohortId`. It is a signal
@@ -411,6 +456,37 @@ export class CourseNotebookPageComponent {
   /** A pin or unpin is on its way: the history menus wait. */
   protected readonly pinBusy = signal(false);
   protected readonly titleMax = NOTEBOOK_CONVERSATION_TITLE_MAX;
+
+  // The summary and its PDF (SDD 22): the plan in the panel, "Crear PDF" and the download.
+  protected readonly sourcesTab = signal<NotebookSourcesTab>('course');
+  protected readonly planSaving = signal(false);
+  protected readonly planError = signal<string | null>(null);
+  protected readonly pdfOpen = signal(false);
+  protected readonly pdfBusy = signal(false);
+  protected readonly pdfFailure = signal<NotebookPdfFailure | null>(null);
+  protected readonly pdfFailureMax = signal<number | null>(null);
+  /** `/pdf` was typed with no summary in the conversation: the chat says to ask for one first. */
+  protected readonly pdfNeedsSummary = signal(false);
+  /** The key of the PDF being asked for: a retry of the same try reuses it (D11). */
+  private pdfKey: string | null = null;
+  /** The summary and request `pdfKey` was sent with. */
+  private pdfKeyBody: string | null = null;
+  /** The summary the panel shows: the latest of the conversation (D4). */
+  protected readonly summaryMessage = this.state.latestSummaryMessage;
+  /** The conversation has a summary: the panel widens to show it and its plan (R3). */
+  protected readonly summarizing = computed(() => this.summaryMessage() !== null);
+  protected readonly pdfFailureKey = computed(() => {
+    const failure = this.pdfFailure();
+    return failure ? `courses.notebook.pdfModal.errors.${failure}` : null;
+  });
+  protected readonly interactionsLeft = computed(() => {
+    const counter = this.counter();
+    return counter.kind === 'interactions' ? counter.remaining : null;
+  });
+  protected readonly interactionsTotal = computed(() => {
+    const counter = this.counter();
+    return counter.kind === 'interactions' ? counter.limit : null;
+  });
 
   // Narrow screens: the sources open as a drawer.
   protected readonly narrow = signal(false);
@@ -610,6 +686,10 @@ export class CourseNotebookPageComponent {
           this.drawerOpen.set(false);
           this.sourceActionFailed.set(false);
           this.conversationFailed.set(false);
+          this.pdfOpen.set(false);
+          this.pdfNeedsSummary.set(false);
+          this.planError.set(null);
+          this.sourcesTab.set('course');
         }
         previous = id;
       });
@@ -680,6 +760,8 @@ export class CourseNotebookPageComponent {
     } else if (action === 'delete') {
       this.deleting.set(source);
       this.deleteOpen.set(true);
+    } else if (action === 'download') {
+      this.downloadPdf(source);
     } else {
       this.service
         .retry(this.cohortId(), source.id)
@@ -750,7 +832,7 @@ export class CourseNotebookPageComponent {
    * text read (or its player) and its original address. A note opens in its own editor.
    */
   private viewOwn(source: NotebookSource): void {
-    if (!safeExternalUrl(source.url) && source.kind !== 'file') return;
+    if (!safeExternalUrl(source.url) && source.kind !== 'file' && source.kind !== 'pdf') return;
     this.drawerOpen.set(false);
     this.viewer.showOwn(this.cohortId(), source);
   }
@@ -1015,6 +1097,8 @@ export class CourseNotebookPageComponent {
     this.clearQueue();
     this.inFlight?.unsubscribe();
     this.state.leaveConversation();
+    this.pdfNeedsSummary.set(false);
+    this.planError.set(null);
     this.conversationId.set(id);
   }
 
@@ -1302,6 +1386,123 @@ export class CourseNotebookPageComponent {
           this.savedSummaries.update(ids => new Set([...ids, message.id]));
           this.sourcesRef.reload();
         },
+        error: () => this.sourceActionFailed.set(true),
+      });
+  }
+
+  // ---- The plan of the summary and its PDF (SDD 22) --------------------------------------
+
+  /**
+   * Saves a retouch of the plan of the latest summary, at no cost (D3). The panel shows it at
+   * once; a failure puts back what was there and says why (a newer version reads the chat again).
+   */
+  protected savePlan(input: SummaryPlanInput): void {
+    const message = this.summaryMessage();
+    const previous = this.state.summaryPlan();
+    if (!message || !previous || this.planSaving()) return;
+    const messageId = message.id;
+    this.planError.set(null);
+    this.planSaving.set(true);
+    this.state.activePlanOverride.set({ messageId, plan: { ...previous, ...retouched(input) } });
+    this.service
+      .updateSummaryPlan(this.cohortId(), messageId, {
+        ...input,
+        sections: input.sections.map(({ id, title, focus, depth, examples }) => ({
+          id,
+          title,
+          focus,
+          depth,
+          examples,
+        })),
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: plan => {
+          this.planSaving.set(false);
+          this.state.activePlanOverride.set({ messageId, plan });
+        },
+        error: (error: unknown) => {
+          this.planSaving.set(false);
+          this.state.activePlanOverride.set(null);
+          const failure = notebookPlanFailure(error);
+          this.planError.set(`courses.notebook.summary.errors.${failure}`);
+          // Someone else changed it, or a newer summary exists: the chat brings what rules now.
+          if (failure === 'conflict' || failure === 'notLatest') this.history.reload();
+        },
+      });
+  }
+
+  /** "Crear PDF" of the panel: opens the modal on the latest summary (D4). */
+  protected openPdf(): void {
+    if (!this.summaryMessage() || !this.state.summaryPlan()) return;
+    this.pdfFailure.set(null);
+    this.pdfFailureMax.set(null);
+    this.pdfKey = null;
+    this.pdfNeedsSummary.set(false);
+    this.drawerOpen.set(false);
+    this.pdfOpen.set(true);
+  }
+
+  /**
+   * `/pdf` in the composer: the same as the button, never sent to the server. Without a summary
+   * in the conversation the chat says to ask the tutor for one first.
+   */
+  protected onPdfCommand(): void {
+    if (!this.summaryMessage()) {
+      this.pdfNeedsSummary.set(true);
+      return;
+    }
+    this.sourcesTab.set('summary');
+    if (this.state.summaryPlan() && this.state.pdfEnabled() && this.state.selectedCount() > 0) {
+      this.openPdf();
+    } else if (this.narrow()) {
+      // The panel says why "Crear PDF" cannot be used: on a narrow screen it is in the drawer.
+      this.drawerOpen.set(true);
+    }
+  }
+
+  /** Asks for the PDF; it shows in "Mías" as "Generando PDF…" and the list is read until it is ready. */
+  protected requestPdf(request: NotebookPdfRequest): void {
+    const message = this.summaryMessage();
+    if (!message || this.pdfBusy()) return;
+    const body = JSON.stringify({ messageId: message.id, request });
+    this.pdfKey = pdfKeyFor(this.pdfKey, this.pdfKeyBody, body, () => crypto.randomUUID());
+    this.pdfKeyBody = body;
+    this.pdfBusy.set(true);
+    this.pdfFailure.set(null);
+    this.pdfFailureMax.set(null);
+    this.service
+      .requestPdf(this.cohortId(), message.id, request, this.pdfKey)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.pdfKey = null;
+          this.pdfBusy.set(false);
+          this.pdfOpen.set(false);
+          this.sourcesTab.set('own');
+          this.refreshProcessing();
+          this.info.reload();
+        },
+        error: (error: unknown) => {
+          const failure = notebookPdfFailure(error);
+          // Only a network or server failure keeps the key: the same try may then be repeated.
+          if (failure !== 'failed') this.pdfKey = null;
+          this.pdfBusy.set(false);
+          this.pdfFailure.set(failure);
+          this.pdfFailureMax.set(notebookPdfFailureMax(error));
+          if (failure === 'fileLimit' || failure === 'inProgress') this.sourcesRef.reload();
+          this.info.reload();
+        },
+      });
+  }
+
+  /** Downloads a ready PDF with the session of the page (the file needs it), as `<name>.pdf`. */
+  private downloadPdf(source: NotebookSource): void {
+    this.service
+      .downloadPdf(this.cohortId(), source.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: blob => this.exporter.saveBlob(blob, pdfFileName(source.name)),
         error: () => this.sourceActionFailed.set(true),
       });
   }

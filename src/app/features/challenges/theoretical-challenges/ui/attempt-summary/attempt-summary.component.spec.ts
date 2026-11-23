@@ -400,10 +400,10 @@ describe('AttemptSummaryComponent', () => {
       expect(host.querySelector('.summary-earned.has-lives')).toBeNull();
     });
 
-    it('says no item was consumed when the attempt consumed none', () => {
+    it('says the student entered without items when the attempt consumed none', () => {
       const host = render(GRADED, PASSED);
 
-      expect(text(host.querySelector('.earned-items'))).toBe('Sin ítems consumidos');
+      expect(text(host.querySelector('.earned-items'))).toBe('Entraste sin ítems en este intento.');
       expect(host.querySelector('.earned-chip')).toBeNull();
     });
 
@@ -453,6 +453,20 @@ describe('AttemptSummaryComponent', () => {
 
       expect(text(host.querySelector('.earned-items'))).toBe(
         i18n.t('attemptResult.reward.items.unavailable'),
+      );
+    });
+
+    it('says the student entered without items when Motor lists none', () => {
+      const host = render(GRADED, PASSED, NO_ITEMS);
+
+      expect(text(host.querySelector('.earned-items'))).toBe('Entraste sin ítems en este intento.');
+    });
+
+    it('says the items are not verifiable, not entered, when Accounting cannot tell them', () => {
+      const host = render(GRADED, { ...PASSED, itemsStatus: 'UNKNOWN' }, NO_ITEMS);
+
+      expect(text(host.querySelector('.earned-items'))).toBe(
+        i18n.t('attemptResult.reward.notVerifiable'),
       );
     });
 

@@ -157,6 +157,84 @@ describe('requirementCanvasOf', () => {
     expect(requirementCanvasOf(sections, 'node', 'missing')).toBeNull();
     expect(requirementCanvasOf(sections, 'section', 'missing')).toBeNull();
   });
+
+  it('never offers a life-recovery node, to a node or to a unit', () => {
+    const withRecovery = [
+      unit('u1', [node('a'), node('r', { type: 'practical-challenge', livesPolicy: 'RECOVERY' })]),
+      unit('u2', [node('c')]),
+    ];
+
+    const forNode = requirementCanvasOf(withRecovery, 'node', 'c');
+    const forUnit = requirementCanvasOf(withRecovery, 'section', 'u2');
+
+    expect(requirementItemsOf(forNode!).map(item => item.id)).toEqual(['a', 'c']);
+    expect(requirementItemsOf(forUnit!).map(item => item.id)).toEqual(['a', 'c']);
+  });
+
+  it('lists for a life-recovery node only what it still requires, all of it refused', () => {
+    const recovery = node('r', {
+      type: 'practical-challenge',
+      livesPolicy: 'RECOVERY',
+      rule: { op: 'AND', operands: [{ elementId: 'a', elementType: 'NODE' }] },
+    });
+    const canvas = requirementCanvasOf(
+      [unit('u1', [node('a'), node('b'), recovery]), unit('u2', [node('c')])],
+      'node',
+      'r',
+    );
+
+    // Not «not found»: the owner is there and can take out what it still has.
+    expect(canvas).not.toBeNull();
+    expect(requirementItemsOf(canvas!).map(item => [item.id, item.eligible])).toEqual([
+      ['a', false],
+      ['r', false],
+    ]);
+    expect(requirementItemsOf(canvas!)[0].reasons).toContain('recoveryOwner');
+    expect(canvas!.units.every(item => !item.eligible)).toBe(true);
+    expect(canvas!.units[0].nodeNames).toEqual(['Nodo a', 'Nodo r']);
+    // A picker offers it no minimum XP and no groups: its rule is only emptied.
+    expect(canvas!.ownerMayRequire).toBe(false);
+    expect(
+      requirementCanvasOf([unit('u1', [node('a'), node('b')])], 'node', 'a')!.ownerMayRequire,
+    ).toBe(true);
+  });
+
+  it('keeps a saved prerequisite that is a recovery node, so it can be taken out', () => {
+    const owner = node('c', {
+      rule: { op: 'AND', operands: [{ elementId: 'r', elementType: 'NODE' }] },
+    });
+    const canvas = requirementCanvasOf(
+      [
+        unit('u1', [
+          node('a'),
+          node('r', { type: 'practical-challenge', livesPolicy: 'RECOVERY' }),
+        ]),
+        unit('u2', [owner]),
+      ],
+      'node',
+      'c',
+    );
+
+    const saved = requirementItemsOf(canvas!).find(item => item.id === 'r');
+    expect(saved?.eligible).toBe(false);
+    expect(saved?.reasons).toContain('recovery');
+  });
+
+  it('draws in a unit only the nodes it offers', () => {
+    const canvas = requirementCanvasOf(
+      [
+        unit('u1', [
+          node('a'),
+          node('r', { type: 'practical-challenge', livesPolicy: 'RECOVERY' }),
+        ]),
+        unit('u2', [node('c')]),
+      ],
+      'section',
+      'u2',
+    );
+
+    expect(canvas!.units[0].nodeNames).toEqual(['Nodo a']);
+  });
 });
 
 describe('the draft of the rule', () => {

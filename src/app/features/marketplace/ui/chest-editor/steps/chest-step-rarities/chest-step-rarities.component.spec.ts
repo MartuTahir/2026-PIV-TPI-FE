@@ -39,7 +39,6 @@ function item(value: ChestEditorPrize): ChestEditorPrizeItem {
     kind: 'shield',
     icon: { shape: 1, variant: 'default' },
     rarity: value.rarity,
-    blockedReason: null,
   };
 }
 

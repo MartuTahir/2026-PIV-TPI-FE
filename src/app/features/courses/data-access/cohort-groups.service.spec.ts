@@ -84,6 +84,37 @@ describe('CohortGroupsService', () => {
     ]);
   });
 
+  it('reads the groups and the student participants of the cohort by its id', () => {
+    service.listGroups(() => 'cohort-1');
+    service.listStudents(
+      () => 'cohort-1',
+      () => 0,
+      () => '',
+    );
+    service.listByRole(
+      () => 'cohort-1',
+      () => 'STUDENT',
+      () => '',
+    );
+
+    expect(http.resourceEndpoints).toEqual([
+      '/course/course-cohorts/cohort-1/groups',
+      '/course/course-cohorts/cohort-1/participants?role=STUDENT&page=0&size=100',
+      '/course/course-cohorts/cohort-1/participants?role=STUDENT&page=0&size=100',
+    ]);
+  });
+
+  it('reads no URL for a missing cohort', () => {
+    service.listGroups(() => '');
+    service.listStudents(
+      () => undefined,
+      () => 0,
+      () => '',
+    );
+
+    expect(http.resourceEndpoints.filter(endpoint => endpoint !== '')).toEqual([]);
+  });
+
   it('reads every page of the students until the last one', () => {
     http.getPages = {
       ['/course/course-cohorts/cohort-1/participants?role=STUDENT&page=0&size=100']: {

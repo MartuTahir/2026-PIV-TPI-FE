@@ -17,6 +17,11 @@
       {{ 'courses.notebook.sources.findingMaterial' | t }}
     </generic-callout>
   }
+  @if (pdfNeedsSummary()) {
+    <generic-callout tone="info" density="compact" [live]="true">
+      {{ 'courses.notebook.summary.needsSummary' | t }}
+    </generic-callout>
+  }
   @if (sourceActionFailed()) {
     <generic-callout tone="danger" density="compact" [live]="true">
       {{ 'courses.notebook.sources.opError' | t }}
@@ -34,6 +39,17 @@
       [counters]="state.sourceCounters()"
       [maxFileMb]="maxFileMb()"
       [loading]="firstLoad()"
+      [plan]="state.summaryPlan()"
+      [summaryVersion]="state.summaryVersion()"
+      [summaryText]="summaryMessage()?.text ?? ''"
+      [selectedSourcesCount]="state.selectedCount()"
+      [pdfEnabled]="state.pdfEnabled()"
+      [planSaving]="planSaving()"
+      [planError]="planError()"
+      [generatedSelected]="state.generatedSelected()"
+      [(tab)]="sourcesTab"
+      (createPdf)="openPdf()"
+      (planChange)="savePlan($event)"
       (add)="openAdd()"
       (writeNote)="writeNote()"
       (sourceChange)="onSourceChange($event)"
@@ -45,7 +61,13 @@
     />
   </ng-template>
 
-  <div #frame class="notebook" [class.is-narrow]="narrow()" [style.block-size.px]="frameHeight()">
+  <div
+    #frame
+    class="notebook"
+    [class.is-narrow]="narrow()"
+    [class.is-summarizing]="summarizing()"
+    [style.block-size.px]="frameHeight()"
+  >
     @if (narrow()) {
       <div class="narrow-bar">
         <generic-button variant="secondary" size="sm" icon="book" (click)="drawerOpen.set(true)">
@@ -121,6 +143,7 @@
         [canUseCourseKey]="keyChoiceEnabled"
         (openSettings)="openSettings()"
         (useCourseKey)="openSettings('key')"
+        (pdfCommand)="onPdfCommand()"
       />
     </div>
   </div>
@@ -183,6 +206,24 @@
     [busy]="noteBusy()"
     [failure]="noteFailure()"
     (saved)="saveNote($event)"
+  />
+
+  <app-notebook-pdf-modal
+    [(open)]="pdfOpen"
+    [plan]="state.summaryPlan()"
+    [version]="state.summaryVersion()"
+    [selectedSourcesCount]="state.selectedCount()"
+    [pdf]="state.pdf()"
+    [studentKey]="lane() === 'STUDENT_KEY'"
+    [remainingInteractions]="interactionsLeft()"
+    [totalInteractions]="interactionsTotal()"
+    [ownFilesUsed]="state.ownFileCount()"
+    [maxFiles]="state.limits().maxFiles ?? null"
+    [labels]="state.labels()"
+    [busy]="pdfBusy()"
+    [failure]="pdfFailureKey()"
+    [failureMax]="pdfFailureMax()"
+    (submitPdf)="requestPdf($event)"
   />
 
   <app-notebook-source-viewer-modal

@@ -415,16 +415,6 @@ describe('ChestStepPrizesComponent (#14154)', () => {
     );
   });
 
-  it('names the saved prizes that have to be replaced', () => {
-    fixture.componentRef.setInput('blockedPrizeNames', ['XP de fin de semana']);
-    fixture.componentRef.setInput('touched', true);
-    render([pickerOffer(1)], form({ prizes: [prize(1, 1)] }));
-
-    expect(text()).toContain(
-      'Quitá XP de fin de semana: los boosts por tiempo no pueden ser premio.',
-    );
-  });
-
   it('shows no grid in a published or deactivated chest, only the line that explains it', () => {
     fixture.componentRef.setInput('isFrozen', true);
     render([pickerOffer(1)], form({ prizes: [prize(1, 1)] }));

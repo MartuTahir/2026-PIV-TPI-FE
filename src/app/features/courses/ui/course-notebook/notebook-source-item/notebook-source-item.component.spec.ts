@@ -134,4 +134,24 @@ describe('NotebookSourceItemComponent', () => {
     render(source({ kind: 'video' }));
     expect(menuLabels()).not.toContain('Ver');
   });
+
+  it('handles PDF source: shows generating state or download button and menu option when ready', () => {
+    render(source({ kind: 'pdf', state: 'running' }), false);
+    expect(text()).toContain('Generando PDF…');
+
+    render(source({ kind: 'pdf', state: 'ready', pageCount: 4 }));
+    expect(text()).toContain('Lista');
+    expect(text()).toContain('Hojas: 4');
+    expect(menuLabels()).toContain('Descargar PDF');
+
+    const actions: NotebookSourceAction[] = [];
+    fixture.componentInstance.action.subscribe(action => actions.push(action));
+
+    const downloadBtn = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-button'),
+    ).find(b => b.textContent?.includes('Descargar'))!;
+    expect(downloadBtn).toBeTruthy();
+    (downloadBtn as HTMLElement).click();
+    expect(actions).toEqual(['download']);
+  });
 });

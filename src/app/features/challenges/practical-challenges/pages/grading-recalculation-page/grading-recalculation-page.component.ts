@@ -13,7 +13,8 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, UrlTree } from '@angular/router';
 
 import {
   GenericBadge,
@@ -37,6 +38,10 @@ import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
+import {
+  authoringReturnQueryParams,
+  readChallengeAuthoringContext,
+} from '../../../utils/challenge-authoring-context.util';
 import { GradingPlanService } from '../../data-access/grading-plan.service';
 import { GradingPlanVersion } from '../../data-access/grading-plan.models';
 import {
@@ -133,8 +138,39 @@ export class GradingRecalculationPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
 
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
   /** The row to recalculate, from the route. */
   readonly challengeId = input.required<string>();
+
+  private readonly queryParams = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+
+  /** Opened from the course grades page, which keeps its way back: it goes straight there. */
+  private readonly gradesUrl = computed(() => {
+    const context = readChallengeAuthoringContext(this.queryParams());
+    return context.returnTo === 'grades' ? (context.returnUrl ?? null) : null;
+  });
+
+  /**
+   * The grades page it was opened from, or else the editor of the row, with the way back it was
+   * opened with so leaving it still reaches the course.
+   */
+  protected readonly backLink = computed<UrlTree>(() => {
+    const gradesUrl = this.gradesUrl();
+    if (gradesUrl) return this.router.parseUrl(gradesUrl);
+    return this.router.createUrlTree(['/challenges', 'practical', 'edit', this.challengeId()], {
+      queryParams: authoringReturnQueryParams(this.queryParams()),
+    });
+  });
+
+  protected readonly backLabelKey = computed(() =>
+    this.gradesUrl()
+      ? 'challengeVariants.recalculation.backToGrades'
+      : 'challengeVariants.recalculation.back',
+  );
 
   private readonly resultHeading = viewChild<ElementRef<HTMLElement>>('resultHeading');
 

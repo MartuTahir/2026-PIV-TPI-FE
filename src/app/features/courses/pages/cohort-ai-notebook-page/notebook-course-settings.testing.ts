@@ -1,4 +1,7 @@
-import type { NotebookCourseSettings } from '../../data-access/notebook-course-settings.models';
+import type {
+  NotebookCoursePdfSettings,
+  NotebookCourseSettings,
+} from '../../data-access/notebook-course-settings.models';
 
 const INSTITUTION = {
   maxFileMb: 20,
@@ -67,4 +70,19 @@ export function ownKeyFixture(
   overrides: Partial<NotebookCourseSettings> = {},
 ): NotebookCourseSettings {
   return settingsFixture({ answersWith: 'TEACHER', editable: true, ...overrides });
+}
+
+/** PDF limits of a course that set nothing and answers with the institution key (SDD 22). */
+export function pdfSettingsFixture(
+  overrides: Partial<NotebookCoursePdfSettings> = {},
+): NotebookCoursePdfSettings {
+  return {
+    stored: { pdfEnabled: null, pdfMaxPages: null, maxFiles: null },
+    effective: { pdfEnabled: true, pdfMaxPages: 10, maxFiles: 10 },
+    organization: { pdfEnabled: true, pdfMaxPages: 10, maxFiles: 10 },
+    answersWith: 'INSTITUTION',
+    editable: true,
+    restrictOnly: true,
+    ...overrides,
+  };
 }

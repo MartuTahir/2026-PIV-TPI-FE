@@ -147,6 +147,21 @@ export interface ImportPracticalChallenge extends ImportChallengeBase {
   readonly persistence?: string | null;
   /** Practical modality. Optional: absent means ALGORITHMS_WITH_AUTOMATIC_TESTS. */
   readonly practicalType?: PracticalModality;
+  /** Code and tests the challenge starts with. Optional: absent means the base template only. */
+  readonly template?: ImportPracticalTemplate;
+}
+
+/** One file of a practical template: its path in the repository and its full content. */
+export interface ImportTemplateFile {
+  readonly path: string;
+  readonly content: string;
+}
+
+/** Files a practical challenge starts with: the base code and its visible and hidden tests. */
+export interface ImportPracticalTemplate {
+  readonly starterFiles: readonly ImportTemplateFile[];
+  readonly visibleTests: readonly ImportTemplateFile[];
+  readonly hiddenTests: readonly ImportTemplateFile[];
 }
 
 export type ImportChallenge = ImportTheoreticalChallenge | ImportPracticalChallenge;
@@ -248,7 +263,15 @@ export type CourseImportIssueCode =
   | 'MISSING_QUESTIONS'
   | 'MISSING_CORRECT_OPTION'
   | 'INCOMPATIBLE_PRACTICAL_SETUP'
-  | 'RECOVERY_SYSTEM_MANAGED';
+  | 'RECOVERY_SYSTEM_MANAGED'
+  | 'PRACTICAL_TEMPLATE_UNSUPPORTED_SETUP'
+  | 'PRACTICAL_TEMPLATE_INVALID_PATH'
+  | 'PRACTICAL_TEMPLATE_DUPLICATE_PATH'
+  | 'PRACTICAL_TEMPLATE_FILE_TOO_LARGE'
+  | 'PRACTICAL_TEMPLATE_TOO_LARGE'
+  | 'PRACTICAL_TEMPLATE_TOO_MANY_FILES'
+  | 'PRACTICAL_TEMPLATE_HIDDEN_TESTS_REQUIRED'
+  | 'PRACTICAL_TEMPLATE_INVALID_CONTENT';
 
 /**
  * One problem found in the document. `path` is what the teacher wrote: the original keys and

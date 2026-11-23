@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, UrlTree } from '@angular/router';
 import { EMPTY, expand, reduce } from 'rxjs';
 
 import {
@@ -32,6 +32,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { injectCurrentUrl } from '../../../../core/layout/navigation/navigation';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
@@ -406,14 +407,19 @@ export class CohortGradesPageComponent implements LeaveConfirmable {
    */
   readonly canAnnulAttempts = computed(() => this.cohortAllowsEdits('annulAttempts'));
 
-  readonly recalculationLink = computed(() => {
+  /** The page as the professor sees it (filters included): the recalculation goes straight back to it. */
+  private readonly currentUrl = injectCurrentUrl();
+
+  readonly recalculationLink = computed<UrlTree | null>(() => {
     const challengeId = this.challengeFilter();
     const column = this.columns().find(candidate => candidate.challengeId === challengeId);
     return challengeId &&
       column &&
       column.contentType !== 'THEORETICAL' &&
       this.permissions.can('recalculateGrades')
-      ? '/challenges/practical/recalculation/' + encodeURIComponent(challengeId)
+      ? this.router.createUrlTree(['/challenges', 'practical', 'recalculation', challengeId], {
+          queryParams: { returnUrl: this.currentUrl(), returnTo: 'grades' },
+        })
       : null;
   });
 

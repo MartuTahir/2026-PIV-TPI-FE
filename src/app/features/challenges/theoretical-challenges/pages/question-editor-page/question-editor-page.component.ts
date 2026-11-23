@@ -31,7 +31,10 @@ import { ToastService } from '../../../../../core/services/toast.service';
 
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
-import { cohortContextAiPermission } from '../../../utils/course-ai-permission';
+import {
+  cohortContextAiPermission,
+  cohortContextAiUnreadable,
+} from '../../../utils/course-ai-permission';
 
 import {
   FieldErrors,
@@ -39,6 +42,7 @@ import {
   needsConfirmation,
   recalculatesNothing,
   parseBackendError,
+  hasAffectedDeliveries,
   summarizeImpacts,
   TheoryItem,
   TheoryItemRequest,
@@ -182,6 +186,19 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   readonly courseHasAi = computed(() => this.courseAi() === 'allowed');
   /** Whether the course is still being read; the question is not saved until it is. */
   readonly courseLoading = computed(() => this.courseAi() === 'checking');
+  /**
+   * Whether the course was read but it is not known if it has AI. The form says so where the AI
+   * switch goes: saved now, an open question is corrected by key terms only. It is never blocked, so a
+   * professor can always write open questions.
+   */
+  readonly courseAiUnconfirmed = computed(() =>
+    cohortContextAiUnreadable(this.cohortId(), this.course),
+  );
+
+  /** Reads the course again, to know whether it has AI. */
+  retryCourseAi(): void {
+    this.course.reload();
+  }
 
   /** The bank to go back to: the tab of the course. */
   readonly bankLink = computed(() => bankUrl(this.cohortId()));
@@ -493,8 +510,15 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
               this.update(Number(activeId), { ...dto, recalculationConfirmed: true }, true);
               return;
             }
+            const summary = summarizeImpacts([impact]);
+            // Nothing recalculates (no delivery, answer or content is affected): there is nothing to
+            // confirm, so it saves with the confirmation the panel would have asked for, with no reason.
+            if (!hasAffectedDeliveries(summary)) {
+              this.update(Number(activeId), { ...dto, recalculationConfirmed: true });
+              return;
+            }
             this.pendingEdit = dto;
-            this.impact.set(summarizeImpacts([impact]));
+            this.impact.set(summary);
             this.reason.set('');
             this.isConfirmOpen.set(true);
           },

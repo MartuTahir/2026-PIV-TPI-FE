@@ -837,11 +837,16 @@ export class SectionResourcesContainerComponent {
    */
   viewChallenge(node: Activity): void {
     if (!node.challengeId) return;
+    const roadmapUnitId = this.roadmapUnitId();
+    const roadmapId = this.store?.roadmapId();
     void this.router.navigate(['/challenges', node.challengeId, 'view'], {
       queryParams: {
         origin: 'course',
         courseCohortId: this.courseCohortId(),
         sectionId: this.courseSectionId(),
+        nodeId: node.id,
+        ...(roadmapUnitId ? { nodeUnitId: roadmapUnitId } : {}),
+        ...(roadmapId ? { roadmapId } : {}),
         returnUrl: this.router.url,
       },
     });

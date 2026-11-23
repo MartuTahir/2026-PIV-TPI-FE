@@ -3,6 +3,7 @@ import localeEsAr from '@angular/common/locales/es-AR';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import {
+  aiUnavailableNoticeKeys,
   canAcceptSuggestion,
   isSuspectAnswer,
   suggestionView,
@@ -60,7 +61,23 @@ describe('correction suggestion rules (HU123)', () => {
     it('says the AI could not help when Tema 07 failed or could not grade it', () => {
       expect(suggestionView(suggestion({ status: 'UNAVAILABLE' }), 100)).toEqual({
         kind: 'unavailable',
+        reason: null,
       });
+    });
+
+    it('says why the AI could not grade it, when the service says', () => {
+      expect(
+        suggestionView(
+          suggestion({ status: 'UNAVAILABLE', unavailableReason: 'TEACHER_KEY_NO_BALANCE' }),
+          100,
+        ),
+      ).toEqual({ kind: 'unavailable', reason: 'TEACHER_KEY_NO_BALANCE' });
+    });
+
+    it('reads a reason it does not know as a technical failure', () => {
+      expect(
+        suggestionView(suggestion({ status: 'UNAVAILABLE', unavailableReason: 'NEW_REASON' }), 100),
+      ).toEqual({ kind: 'unavailable', reason: 'TECHNICAL' });
     });
 
     describe('when the AI failed (ai_outcome UNAVAILABLE)', () => {
@@ -75,28 +92,41 @@ describe('correction suggestion rules (HU123)', () => {
           matchedTerms: ['pila'],
           missingTerms: ['cola'],
           aiFailed: true,
+          aiFailedReason: null,
         });
+      });
+
+      it('carries why the AI failed into the fallback by key terms', () => {
+        const view = suggestionView(aiFailed({ unavailableReason: 'USAGE_CAP' }), 100);
+        expect(view).toMatchObject({ kind: 'terms', aiFailed: true, aiFailedReason: 'USAGE_CAP' });
       });
 
       it('says the AI could not help when the key terms found no support', () => {
         expect(suggestionView(aiFailed({ reviewReason: 'NO_SUPPORT' }), 100)).toEqual({
           kind: 'unavailable',
+          reason: null,
         });
       });
 
       it('says the AI could not help when the reason is unknown or undecided', () => {
         expect(suggestionView(aiFailed({ reviewReason: 'SOMETHING_NEW' }), 100)).toEqual({
           kind: 'unavailable',
+          reason: null,
         });
         expect(suggestionView(aiFailed({ reviewReason: 'REVIEW' }), 100)).toEqual({
           kind: 'unavailable',
+          reason: null,
         });
       });
 
       it('says the AI could not help without a verdict or without points', () => {
-        expect(suggestionView(aiFailed({ correct: null }), 100)).toEqual({ kind: 'unavailable' });
+        expect(suggestionView(aiFailed({ correct: null }), 100)).toEqual({
+          kind: 'unavailable',
+          reason: null,
+        });
         expect(suggestionView(aiFailed({ suggestedPoints: null }), 100)).toEqual({
           kind: 'unavailable',
+          reason: null,
         });
       });
 
@@ -432,6 +462,7 @@ describe('correction suggestion rules (HU123)', () => {
         matchedTerms: ['pila'],
         missingTerms: ['cola'],
         aiFailed: false,
+        aiFailedReason: null,
       });
     });
 
@@ -448,6 +479,7 @@ describe('correction suggestion rules (HU123)', () => {
         matchedTerms: [],
         missingTerms: [],
         aiFailed: false,
+        aiFailedReason: null,
       });
     });
 
@@ -516,6 +548,45 @@ describe('correction suggestion rules (HU123)', () => {
       expect(isSuspectAnswer(suggestion())).toBe(false);
       expect(isSuspectAnswer(suggestion({ suspectAnswer: null }))).toBe(false);
       expect(isSuspectAnswer(null)).toBe(false);
+    });
+  });
+  describe('aiUnavailableNoticeKeys', () => {
+    const KEY = 'manualCorrection.suggestion.aiUnavailable';
+
+    it('keeps the generic text when the service does not say why', () => {
+      expect(aiUnavailableNoticeKeys({ kind: 'unavailable', reason: null })).toEqual([
+        'manualCorrection.suggestion.unavailable',
+      ]);
+    });
+
+    it('says why, then to grade it by hand, without a suggestion', () => {
+      expect(
+        aiUnavailableNoticeKeys({ kind: 'unavailable', reason: 'TEACHER_KEY_NO_BALANCE' }),
+      ).toEqual([`${KEY}.teacherKeyNoBalance`, `${KEY}.gradeByHand`]);
+    });
+
+    it('says only that the student did not answer for a blank answer', () => {
+      expect(aiUnavailableNoticeKeys({ kind: 'unavailable', reason: 'BLANK_ANSWER' })).toEqual([
+        `${KEY}.blankAnswer`,
+      ]);
+    });
+
+    it('says why, then to check the key terms, for the fallback by key terms', () => {
+      const view = suggestionView(
+        byTerms({ aiOutcome: 'UNAVAILABLE', unavailableReason: 'FUNCTION_OFF' }),
+        100,
+      );
+      expect(aiUnavailableNoticeKeys(view)).toEqual([`${KEY}.functionOff`, `${KEY}.reviewTerms`]);
+    });
+
+    it('keeps the generic fallback text when the service does not say why', () => {
+      const view = suggestionView(byTerms({ aiOutcome: 'UNAVAILABLE' }), 100);
+      expect(aiUnavailableNoticeKeys(view)).toEqual(['manualCorrection.suggestion.aiFailedTerms']);
+    });
+
+    it('has no notice when the AI was simply not used', () => {
+      expect(aiUnavailableNoticeKeys(suggestionView(byTerms(), 100))).toBeNull();
+      expect(aiUnavailableNoticeKeys({ kind: 'requested' })).toBeNull();
     });
   });
 });

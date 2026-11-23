@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { NotebookCounter } from '../../../data-access/notebook-usage';
 import { NotebookFailure } from '../notebook.state';
-import { NotebookChatComponent } from './notebook-chat.component';
+import { NotebookChatComponent, isPdfCommand } from './notebook-chat.component';
 
 describe('NotebookChatComponent header and limits', () => {
   let fixture: ComponentFixture<NotebookChatComponent>;
@@ -261,5 +261,61 @@ describe('NotebookChatComponent notices', () => {
     expect(
       renderNotice('blocked', { failureDetail: 'Estás enviando consultas demasiado rápido' }),
     ).toContain('Estás enviando consultas demasiado rápido');
+  });
+});
+
+describe('NotebookChatComponent /pdf command', () => {
+  let fixture: ComponentFixture<NotebookChatComponent>;
+
+  beforeEach(() =>
+    TestBed.configureTestingModule({
+      imports: [NotebookChatComponent],
+      providers: [provideSpanishI18n(), provideRouter([])],
+    }),
+  );
+
+  it('recognizes the command whatever its case and spaces', () => {
+    expect(isPdfCommand(' /PDF ')).toBe(true);
+    expect(isPdfCommand('/pdf de microservicios')).toBe(false);
+  });
+
+  it('runs /pdf instead of asking, and clears the box', () => {
+    fixture = TestBed.createComponent(NotebookChatComponent);
+    fixture.componentRef.setInput('messages', []);
+    fixture.componentRef.setInput('canSend', false);
+    fixture.componentRef.setInput('draft', '/pdf');
+    fixture.detectChanges();
+    const events: string[] = [];
+    fixture.componentInstance.pdfCommand.subscribe(() => events.push('pdf'));
+    fixture.componentInstance.send.subscribe(() => events.push('send'));
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).toContain('/pdf · Crear PDF del último resumen');
+    element.querySelector<HTMLButtonElement>('.composer-send button')?.click();
+
+    expect(events).toEqual(['pdf']);
+    expect(fixture.componentInstance.draft()).toBe('');
+  });
+
+  it('a partial /p neither runs the command nor asks; the hint button runs it', () => {
+    fixture = TestBed.createComponent(NotebookChatComponent);
+    fixture.componentRef.setInput('messages', []);
+    fixture.componentRef.setInput('canSend', true);
+    fixture.componentRef.setInput('draft', '/p');
+    fixture.detectChanges();
+    const events: string[] = [];
+    fixture.componentInstance.pdfCommand.subscribe(() => events.push('pdf'));
+    fixture.componentInstance.send.subscribe(() => events.push('send'));
+
+    const element = fixture.nativeElement as HTMLElement;
+    const send = element.querySelector<HTMLButtonElement>('.composer-send button');
+    expect(send?.disabled).toBe(true);
+    send?.click();
+    expect(events).toEqual([]);
+    expect(fixture.componentInstance.draft()).toBe('/p');
+
+    element.querySelector<HTMLButtonElement>('.command-hint button')?.click();
+    expect(events).toEqual(['pdf']);
+    expect(fixture.componentInstance.draft()).toBe('');
   });
 });
