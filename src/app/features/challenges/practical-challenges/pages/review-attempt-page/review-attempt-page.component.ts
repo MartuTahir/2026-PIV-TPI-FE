@@ -9,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, UrlTree } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import {
@@ -28,6 +28,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { generateUuidV4 } from '../../../../../core/utils/secure-random-uuid';
 import {
@@ -110,6 +111,7 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
     GenericSectionCard,
     GenericSelect,
     GenericTextarea,
+    PageComponent,
     TPipe,
     VpcrCommentCardComponent,
     VpcrDiffViewerComponent,
@@ -137,29 +139,12 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
     } @else if (submittedReview(); as review) {
       <app-review-submission-summary [submission]="review" (back)="back()" />
     } @else if (content(); as current) {
-      <section class="page">
-        <header class="page-header">
-          <div>
-            <h1>{{ current.title || ('vpcr.untitled' | t) }}</h1>
-            <div class="meta">
-              <span>{{ languageLabel(current.language) }}</span>
-              @if (current.pullRequest; as pr) {
-                <span>
-                  {{ 'vpcr.pullRequest' | t }}
-                  @if (pr.number !== null && pr.number !== undefined) {
-                    #{{ pr.number }}
-                  }
-                </span>
-              }
-            </div>
-          </div>
-          <div class="actions">
-            <generic-button variant="ghost" size="sm" (click)="back()">
-              {{ 'vpcr.backToCourse' | t }}
-            </generic-button>
-          </div>
-        </header>
-
+      <app-page
+        [title]="current.title || ('vpcr.untitled' | t)"
+        [subtitle]="metaLine()"
+        [backLink]="backTarget()"
+        [backLabel]="'vpcr.backToCourse' | t"
+      >
         @if (pendingLocalDraft()) {
           <generic-callout tone="info" [title]="'vpcr.localDraft.restoreTitle' | t">
             <p>{{ 'vpcr.localDraft.restoreMessage' | t }}</p>
@@ -399,7 +384,7 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
           <!-- Why the button is disabled, told once and next to it. -->
           <p class="muted" [id]="sendHintId">{{ 'vpcr.sendBlocked' | t }}</p>
         </generic-section-card>
-      </section>
+      </app-page>
     }
   `,
   styleUrls: ['./review-attempt-page.component.css', '../../ui/vpcr-layout.css'],
@@ -909,6 +894,31 @@ export class ReviewAttemptPageComponent {
   protected reloadSubmission(): void {
     this.submissionResource.reload();
   }
+
+  /** Where the way back goes: the screen that opened the attempt, or the course list. */
+  readonly backTarget = computed<readonly string[] | UrlTree>(() => {
+    // The attempt is the dependency: the target reads the URL, which cannot change without a
+    // new screen, so the reference stays the same for the shell's input.
+    this.resolvedAttemptId();
+    return this.returnLink()?.target ?? ['/courses'];
+  });
+
+  /** The line under the title: the language of the review and the pull request it is about. */
+  protected readonly metaLine = computed(() => {
+    const content = this.content();
+    if (!content) return '';
+    const parts: string[] = [this.languageLabel(content.language)];
+    const pullRequest = content.pullRequest;
+    if (pullRequest) {
+      const base = this.i18n.t('vpcr.pullRequest');
+      parts.push(
+        pullRequest.number === null || pullRequest.number === undefined
+          ? base
+          : `${base} #${pullRequest.number}`,
+      );
+    }
+    return parts.filter(part => part !== '').join(' · ');
+  });
 
   protected back(): void {
     const link = this.returnLink();

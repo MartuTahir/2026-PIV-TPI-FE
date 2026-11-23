@@ -1,19 +1,6 @@
-/* What only the attempt page draws. The shell both VPCR screens share
-   (.page, .section, .grid, .two, .three, .meta/.muted) lives in ../../ui/vpcr-layout.css.
-   Sections with a title are generic-section-card, so no card is drawn here. */
-
-.page-header,
-.actions,
-.meta {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-}
-
-.page-header {
-  justify-content: space-between;
-}
+/* What only the attempt page draws. The page box, its title and the way back come from
+   <app-page>; the rhythm and the grids both VPCR screens share live in ../../ui/vpcr-layout.css,
+   and every section with a title is a generic-section-card, so no card is drawn here. */
 
 .statement {
   white-space: pre-wrap;

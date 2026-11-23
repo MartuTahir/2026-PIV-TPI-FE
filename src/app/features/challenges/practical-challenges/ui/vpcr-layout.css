@@ -1,7 +1,7 @@
-/* Layout shared by the two VPCR review screens: the authoring workbench and the
-   attempt page. One definition of the page shell, section rhythm, form grids and
-   muted text keeps the two screens aligned; each screen keeps its own
-   .component.css for what only it draws. */
+/* Layout shared by the two VPCR screens: the authoring workbench and the attempt page.
+   The attempt page is a screen of its own and takes its box from <app-page>, so the block below
+   belongs to the workbench, which is embedded in another page's content.
+   Each screen keeps its own .component.css for what only it draws. */
 
 .page {
   max-width: 78rem;
