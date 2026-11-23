@@ -73,22 +73,26 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
     @if (forbidden()) {
       <app-manage-forbidden-state />
     } @else {
-      <section class="editor-page">
-        <div class="head-block">
-          <header>
-            <app-back-link
-              [to]="link(courseId(), 'goals')"
-              [label]="'marketplace.professor.goals.backToSection' | t"
-            />
-            <div class="title-with-hint">
-              <generic-title [level]="1">
-                {{ 'marketplace.goals.manage.editTitle' | t }}
-              </generic-title>
-              <app-help-hint [topic]="helpTopics.manageGoals" />
-            </div>
-            <p class="subtitle">{{ subtitle() }}</p>
-          </header>
-        </div>
+      <section class="editor-page" [class.is-embedded]="embedded()">
+        @if (embedded()) {
+          <p class="tpi-sr-only" tabindex="-1">{{ subtitle() }}</p>
+        } @else {
+          <div class="head-block">
+            <header>
+              <app-back-link
+                [to]="link(courseId(), 'goals')"
+                [label]="'marketplace.professor.goals.backToSection' | t"
+              />
+              <div class="title-with-hint">
+                <generic-title [level]="1">
+                  {{ 'marketplace.goals.manage.editTitle' | t }}
+                </generic-title>
+                <app-help-hint [topic]="helpTopics.manageGoals" />
+              </div>
+              <p class="subtitle">{{ subtitle() }}</p>
+            </header>
+          </div>
+        }
 
         @if (errorDetail(); as message) {
           <generic-callout tone="danger" [title]="'marketplace.goals.manage.editFailedTitle' | t">
@@ -169,6 +173,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             [storedOfferMissing]="storedOfferMissing()"
             [serverFieldErrors]="fieldErrors()"
             [submitting]="isSubmitting()"
+            [layout]="embedded() ? 'single' : 'steps'"
             (saveChanges)="onSubmit({ request: $event })"
             (saveAndPublish)="onSaveAndPublish({ request: $event })"
             (cancelled)="goBack()"
@@ -206,6 +211,18 @@ export class EditGoalPageComponent implements LeaveConfirmable {
   protected readonly link = injectManageMarketLink();
 
   readonly courseId = input.required<string>();
+  /** Rendered inside the section's side panel (route data), not as a page of its own. */
+  readonly embedded = input(false);
+  /** Section to return to after save or close (`goals`, or empty for catalog). */
+  readonly returnTo = input<string | undefined>(undefined);
+
+  protected returnTarget(): (string | number)[] {
+    const section = this.returnTo();
+    if (section !== undefined) {
+      return section ? this.link(this.courseId(), section) : this.link(this.courseId());
+    }
+    return this.link(this.courseId(), 'goals');
+  }
 
   private readonly form = viewChild(GoalFormComponent);
   /** Asks before the form is discarded; also arms the browser's own prompt. */
@@ -361,7 +378,7 @@ export class EditGoalPageComponent implements LeaveConfirmable {
   }
 
   goBack(): void {
-    void this.router.navigate(this.link(this.courseId(), 'goals'));
+    void this.router.navigate(this.returnTarget());
   }
 
   onSubmit(event: { request: GoalUpdateRequest; asDraft?: boolean }): void {
@@ -399,7 +416,7 @@ export class EditGoalPageComponent implements LeaveConfirmable {
               : 'marketplace.goals.manage.toasts.saved',
           ),
         );
-        this.leave.leaveAfterSave(this.link(courseId, 'goals'));
+        this.leave.leaveAfterSave(this.returnTarget());
       },
       error: (err: unknown) => {
         this.isSubmitting.set(false);

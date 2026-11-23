@@ -23,7 +23,8 @@
               </time>
 
               @let menu = menuItems(comment);
-              @if (menu.length > 0) {
+              @let isEditing = editingComment()?.id === comment.id;
+              @if (menu.length > 0 && !isEditing) {
                 <generic-dropdown
                   class="comment-head-action"
                   align="right"
@@ -37,6 +38,49 @@
 
             @if (comment.contentText === null) {
               <p class="comment-note">{{ 'community.thread.comments.hidden' | t }}</p>
+            } @else if (isEditing) {
+              <!-- Inline edit, as for answers: same Markdown editor and limits as the composer. -->
+              <div class="comment-composer comment-edit">
+                <app-community-content-editor
+                  #commentEditEditor
+                  [label]="'community.thread.edit.contentLabel' | t"
+                  [rows]="4"
+                  [allowHtml]="false"
+                  [showCount]="true"
+                  [maxLength]="maxLength"
+                  [disabled]="updating()"
+                  [error]="editErrorKey() ? (editErrorKey() | t) : ''"
+                  [topHeadingLevel]="4"
+                  [(value)]="editDraft"
+                />
+
+                <div class="comment-composer-actions">
+                  <button
+                    type="button"
+                    genericButton
+                    variant="ghost"
+                    size="sm"
+                    [disabled]="updating()"
+                    (click)="cancelEdit()"
+                  >
+                    {{ 'community.thread.edit.cancel' | t }}
+                  </button>
+                  <button
+                    type="button"
+                    genericButton
+                    variant="primary"
+                    size="sm"
+                    [disabled]="updating()"
+                    (click)="saveEdit()"
+                  >
+                    {{
+                      updating()
+                        ? ('community.thread.edit.saving' | t)
+                        : ('community.thread.edit.save' | t)
+                    }}
+                  </button>
+                </div>
+              </div>
             } @else {
               @if (comment.isHidden) {
                 <p class="comment-note">{{ 'community.hidden.reason' | t }}</p>
@@ -79,6 +123,7 @@
       <div class="comment-composer">
         <!-- Markdown only (no HTML selector), with write / preview tabs and the formatting bar. -->
         <app-community-content-editor
+          #composerEditor
           (keydown.escape)="cancel()"
           [label]="'community.thread.comments.composerLabel' | t"
           [placeholder]="'community.thread.comments.placeholder' | t"

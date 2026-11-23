@@ -121,8 +121,8 @@ export class GeneralSectionCardComponent {
   private pointerDownTime = 0;
   private wasDragged = false;
 
-  /** A student only starts with the section they are on open; the rest wait closed. */
-  readonly collapsedForStudent = input(false);
+  /** A section other than the one the student is on: it shows no "current" mark. */
+  readonly notCurrentForStudent = input(false);
   /** Emitted when an entry of a section (or subsection) menu is picked. */
   readonly action = output<SectionCardAction>();
   /** Student requested toggling the backend-persisted completion of this node. */
@@ -187,13 +187,14 @@ export class GeneralSectionCardComponent {
       : color;
   });
 
+  /** Starts as the professor configured it, the same for the professor and the students. */
   readonly sectionExpanded = linkedSignal({
     source: () => ({
       id: this.section().id,
       defaultExpanded:
         !this.section().settings.presentation.collapsible ||
-        (!this.collapsedForStudent() &&
-          (!this.section().settings.presentation.collapsedByDefault || this.holdsWaitingDraft())),
+        !this.section().settings.presentation.collapsedByDefault ||
+        this.holdsWaitingDraft(),
       manual: this.userOverrides()[this.section().id],
     }),
     computation: source => {
@@ -224,7 +225,7 @@ export class GeneralSectionCardComponent {
         return { label: this.i18n.t('courses.studentOverview.sectionDone'), tone: 'success' };
       }
       if (this.isLocked(section)) return { label: this.lockedMessage(section), tone: 'neutral' };
-      return this.collapsedForStudent()
+      return this.notCurrentForStudent()
         ? null
         : { label: this.i18n.t('courses.studentOverview.sectionCurrent'), tone: 'info' };
     },

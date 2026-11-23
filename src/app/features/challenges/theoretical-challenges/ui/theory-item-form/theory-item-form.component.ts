@@ -919,6 +919,16 @@ export class TheoryItemFormComponent {
   /** Whether the course has AI: only then an open answer offers the AI correction switch. */
   readonly courseHasAi = input(false);
 
+  /**
+   * Whether reading the course failed, so it is not known if it has AI. An open answer then says so
+   * where the switch goes, with a way to read the course again. Saving is never blocked: the open
+   * question is created without the AI correction and graded by key terms.
+   */
+  readonly courseAiUnconfirmed = input(false);
+
+  /** Asks the host to read the course again, to know whether it has AI. */
+  readonly courseAiRetry = output<void>();
+
   private readonly seed = computed(() => seedFrom(this.item()));
 
   readonly statement = linkedSignal(() => this.seed().statement);

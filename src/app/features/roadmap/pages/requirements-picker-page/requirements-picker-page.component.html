@@ -253,6 +253,7 @@
                 [hint]="'requirementsPicker.xpHint' | t"
                 [error]="invalidXp() ? ('requirementsPicker.xpInvalid' | t) : ''"
                 [value]="draft().minXpText"
+                [disabled]="!ownerMayRequire()"
                 (valueChange)="setXp($event)"
               />
               <button
@@ -274,7 +275,7 @@
             @if (summary().detail) {
               <span class="summary-detail">{{ summary().detail }}</span>
             }
-            @if (hasGroups()) {
+            @if (hasGroups() && ownerMayRequire()) {
               <generic-button
                 class="combine-edit"
                 variant="ghost"
@@ -288,9 +289,10 @@
           </span>
         </div>
 
-        @if (!showXp() || (showCombine() && !hasGroups())) {
+        @if ((!showXp() && ownerMayRequire()) || (showCombine() && !hasGroups())) {
           <div class="access-actions">
-            @if (!showXp()) {
+            <!-- A recovery owner only empties its rule: no new minimum XP. -->
+            @if (!showXp() && ownerMayRequire()) {
               <generic-button variant="ghost" size="sm" (click)="openXp()">
                 {{ 'requirementsPicker.access.addXp' | t }}
               </generic-button>

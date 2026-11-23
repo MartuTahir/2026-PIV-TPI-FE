@@ -2,14 +2,13 @@ import { expect, test } from '@playwright/test';
 
 const authMockBaseUrl = process.env['E2E_AUTH_MOCK_URL'] ?? 'http://127.0.0.1:8001';
 
-// Synthetic COURSE capabilities exercise the course-parameter catalog and supplied metadata.
-// The production T10 rules are SYSTEM capabilities, created from system settings instead.
+// T10 publishes these as SYSTEM capabilities, the only ones the «Parámetros de sistema» tab offers.
 // This fixture checks the UI flow, not the published Roadmap parameter contract.
 const roadmapCapability = {
   param_key: 't10.rules.max_depth',
   name: 'Profundidad máxima de reglas',
   description: 'Máximo de grupos anidados al guardar una regla; no modifica reglas ya guardadas.',
-  parameter_type: 'COURSE',
+  parameter_type: 'SYSTEM',
   value_type: 'INTEGER',
   default_value: 5,
   validation_rules: { min: 1, max: 20 },
@@ -23,7 +22,7 @@ const roadmapBatchSizeCapability = {
   name: 'Tamaño del lote de disponibilidad',
   description:
     'Matrículas por página del recálculo; los cambios se aplican en la siguiente ejecución.',
-  parameter_type: 'COURSE',
+  parameter_type: 'SYSTEM',
   value_type: 'INTEGER',
   default_value: 200,
   validation_rules: { min: 1, max: 1000 },
@@ -121,11 +120,16 @@ test('creates a catalog-backed parameter and keeps its canonical metadata', asyn
   ).toBeVisible();
 
   await page.getByRole('combobox', { name: 'Área de la plataforma' }).selectOption('T10_ROADMAP');
-  const capabilitySearch = page.getByRole('searchbox', { name: 'Buscar par\u00e1metro' });
+  // The list behind the drawer has a search with the same name: the capability one is the drawer's.
+  const capabilitySearch = page
+    .getByRole('dialog')
+    .getByRole('searchbox', { name: 'Buscar par\u00e1metro' });
   await capabilitySearch.fill('Profundidad m\u00e1xima');
   const capabilityOption = page.getByRole('radio', { name: /Profundidad m\u00e1xima de reglas/ });
   await expect(capabilityOption).toBeVisible();
-  await capabilityOption.check();
+  // The kit's option card draws over its native radio: pick it by its visible title, as a person does.
+  await page.getByRole('dialog').getByText(roadmapCapability.name, { exact: true }).click();
+  await expect(capabilityOption).toBeChecked();
 
   await page.getByRole('button', { name: 'Continuar' }).click();
   await expect(page.getByText(roadmapCapability.name).first()).toBeVisible();
@@ -138,6 +142,11 @@ test('creates a catalog-backed parameter and keeps its canonical metadata', asyn
   await page.screenshot({ path: 'test-results/parameter-create-drawer-mobile.png' });
   await defaultValue.fill('7');
   await defaultValue.press('Enter');
+  // A system parameter asks for a confirmation before it is created.
+  const confirmation = page.getByRole('alertdialog', {
+    name: '¿Crear este parámetro del sistema?',
+  });
+  await confirmation.getByRole('button', { name: 'Crear parámetro' }).click();
   await expect
     .poll(() => created)
     .toEqual({

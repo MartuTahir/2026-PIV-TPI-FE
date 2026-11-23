@@ -464,6 +464,22 @@
               [hint]="'theoryForm.aiCorrectionHint' | t"
               [(checked)]="aiCorrection"
             />
+          } @else if (courseAiUnconfirmed()) {
+            <!--
+              The course could not be read: whether it has AI is unknown. Said where the switch goes:
+              the question is still saved, without the AI correction, and graded by key terms.
+            -->
+            <generic-callout
+              tone="warning"
+              density="compact"
+              data-course-ai-unconfirmed
+              [title]="'theoryForm.courseAiUnconfirmedTitle' | t"
+            >
+              <p>{{ 'theoryForm.courseAiUnconfirmedBody' | t }}</p>
+              <generic-button variant="secondary" size="sm" (click)="courseAiRetry.emit()">
+                {{ 'theoryForm.courseAiRetry' | t }}
+              </generic-button>
+            </generic-callout>
           }
         </div>
         <!--

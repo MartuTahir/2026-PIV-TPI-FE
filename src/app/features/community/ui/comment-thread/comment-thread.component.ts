@@ -9,6 +9,7 @@ import {
   effect,
   inject,
   input,
+  model,
   output,
   signal,
   untracked,
@@ -132,6 +133,24 @@ export class CommentThreadComponent {
   readonly downloadAttachmentRequested = output<PostAttachment>();
   readonly deleteAttachmentRequested = output<PostAttachment>();
 
+  /** ID of the comment the host is editing inline, or an empty string. */
+  readonly editingCommentId = input('');
+
+  /** Text of the comment being edited, owned by the host so it can tell unsaved work. */
+  readonly editDraft = model('');
+
+  /** Whether the host is saving the edited comment. */
+  readonly updating = input(false, { transform: booleanAttribute });
+
+  /** Emitted when the person asks to edit one of their comments. */
+  readonly editRequested = output<PostComment>();
+
+  /** Emitted with the comment and its trimmed new text when a valid edit is saved. */
+  readonly editSubmitted = output<{ comment: PostComment; text: string }>();
+
+  /** Emitted when the person gives up editing a comment. */
+  readonly editCancelled = output<PostComment>();
+
   protected readonly maxLength = MAX_COMMENT_LENGTH;
 
   /** Text of the field, bound two-way to the editor. */
@@ -142,20 +161,31 @@ export class CommentThreadComponent {
     commentMarkupFormat(comment.contentFormat);
 
   /** The editor of the composer, to give it the focus. */
-  private readonly composerEditor = viewChild(CommunityContentEditorComponent);
+  private readonly composerEditor = viewChild<CommunityContentEditorComponent>('composerEditor');
+
+  /** The inline editor of the comment being edited, to give it the focus. */
+  private readonly commentEditEditor =
+    viewChild<CommunityContentEditorComponent>('commentEditEditor');
 
   /** Whether a submit was attempted since the composer opened. */
   private readonly attempted = signal(false);
 
+  /** Whether a save was attempted since the current edit started. */
+  private readonly editAttempted = signal(false);
+
   /** Translation key of what is wrong with the current text, or an empty string. */
-  private readonly issueKey = computed(() => {
-    const text = this.draft().trim();
-    if (!text) return 'community.thread.comments.errors.required';
-    return text.length > MAX_COMMENT_LENGTH ? 'community.thread.comments.errors.tooLong' : '';
-  });
+  private readonly issueKey = computed(() => commentIssueKey(this.draft()));
+
+  /** Translation key of what is wrong with the edited text, or an empty string. */
+  private readonly editIssueKey = computed(() => commentIssueKey(this.editDraft()));
 
   /** Error shown under the field: only after the first submit, then always up to date. */
   protected readonly errorKey = computed(() => (this.attempted() ? this.issueKey() : ''));
+
+  /** Error shown under the inline editor, with the same rule as the composer. */
+  protected readonly editErrorKey = computed(() =>
+    this.editAttempted() ? this.editIssueKey() : '',
+  );
 
   /** Non-deleted comments visible in the thread. */
   protected readonly visibleComments = computed(() =>
@@ -165,6 +195,13 @@ export class CommentThreadComponent {
   /** Comment being confirmed when it belongs to this thread, or null. */
   protected readonly confirmingComment = computed<PostComment | null>(() => {
     const id = this.confirmingCommentId();
+    if (!id) return null;
+    return this.comments().find(comment => comment.id === id) ?? null;
+  });
+
+  /** Comment being edited when it belongs to this thread, or null. */
+  protected readonly editingComment = computed<PostComment | null>(() => {
+    const id = this.editingCommentId();
     if (!id) return null;
     return this.comments().find(comment => comment.id === id) ?? null;
   });
@@ -199,6 +236,30 @@ export class CommentThreadComponent {
       });
       afterNextRender(() => this.focusField(), { injector: this.injector });
     });
+
+    let previousEditing = '';
+    effect(() => {
+      const current = this.editingComment()?.id ?? '';
+      const before = previousEditing;
+      previousEditing = current;
+      if (current && current !== before) {
+        untracked(() => this.editAttempted.set(false));
+        afterNextRender(() => this.commentEditEditor()?.focus(), { injector: this.injector });
+      } else if (!current && before) {
+        // Saved or cancelled: back to the menu that opened the edit
+        afterNextRender(() => this.focusInComment(before, 'generic-dropdown button'), {
+          injector: this.injector,
+        });
+      }
+    });
+  }
+
+  /**
+   * Whether the viewer can edit this comment: their own live comment, as for deleting, as long as
+   * the post is not locked and moderation did not hide it (the backend refuses both).
+   */
+  protected canEditComment(comment: PostComment): boolean {
+    return this.canDeleteComment(comment) && !this.isLocked() && !comment.isHidden;
   }
 
   /** Whether the viewer can delete this comment. */
@@ -229,6 +290,9 @@ export class CommentThreadComponent {
   /** Items of the actions menu of a comment; empty when the viewer can do nothing with it. */
   protected menuItems(comment: PostComment): GenericMenuItem[] {
     const items: GenericMenuItem[] = [];
+    if (this.canEditComment(comment)) {
+      items.push({ id: 'edit', label: this.i18n.t('community.thread.actions.edit') });
+    }
     if (this.canDeleteComment(comment)) {
       items.push({
         id: 'delete',
@@ -243,7 +307,9 @@ export class CommentThreadComponent {
   }
 
   protected onMenuSelect(comment: PostComment, item: GenericMenuItem): void {
-    if (item.id === 'delete') {
+    if (item.id === 'edit') {
+      this.editRequested.emit(comment);
+    } else if (item.id === 'delete') {
       this.deleteRequested.emit(comment);
     } else if (item.id === 'report') {
       this.reportingComment.set(comment);
@@ -268,6 +334,23 @@ export class CommentThreadComponent {
       return;
     }
     this.submitted.emit(this.draft().trim());
+  }
+
+  protected saveEdit(): void {
+    const comment = this.editingComment();
+    if (!comment || this.updating()) return;
+    this.editAttempted.set(true);
+    if (this.editIssueKey()) {
+      this.commentEditEditor()?.focus();
+      return;
+    }
+    this.editSubmitted.emit({ comment, text: this.editDraft().trim() });
+  }
+
+  protected cancelEdit(): void {
+    const comment = this.editingComment();
+    if (!comment || this.updating()) return;
+    this.editCancelled.emit(comment);
   }
 
   protected confirmDelete(): void {
@@ -296,4 +379,11 @@ export class CommentThreadComponent {
   private focusField(): void {
     this.composerEditor()?.focus();
   }
+}
+
+/** Translation key of what is wrong with a comment text, or an empty string when it is valid. */
+function commentIssueKey(value: string): string {
+  const text = value.trim();
+  if (!text) return 'community.thread.comments.errors.required';
+  return text.length > MAX_COMMENT_LENGTH ? 'community.thread.comments.errors.tooLong' : '';
 }

@@ -217,7 +217,7 @@ describe('TestCardsSectionComponent', () => {
     fixture.detectChanges();
 
     expect(host.querySelector('[data-testid="weights-sum-error"]')?.textContent?.trim()).toBe(
-      'Los pesos suman 101 %: sobra 1 %.',
+      'Los pesos suman 101 %: sobra 1 %. Corregilos o usá «Repartir en partes iguales».',
     );
 
     store.updateCard(second, { points: 49 });

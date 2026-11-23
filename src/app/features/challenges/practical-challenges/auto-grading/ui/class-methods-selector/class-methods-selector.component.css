@@ -10,10 +10,14 @@
   min-width: 0;
 }
 
+/*
+ * Placed by `appHelpHintBesideTitle` right after the label text, hidden until it knows where that
+ * ends. The gap clears the required asterisk, which the kit draws after the text.
+ */
 .field-help-slot {
   position: absolute;
-  top: calc(var(--space-1) / -2);
-  right: 0;
+  visibility: hidden;
+  margin-inline-start: var(--space-4);
 }
 
 /*
@@ -123,12 +127,6 @@
   margin: 0;
   font-size: var(--fs-small);
   color: var(--tpi-danger);
-}
-
-.class-methods-selector-component {
-  margin: 0;
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
 }
 
 .class-methods-selector-hint {

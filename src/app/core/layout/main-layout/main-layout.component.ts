@@ -228,7 +228,7 @@ function pathOf(url: string): string {
         (keydown)="onPanelResizeKeydown($event)"
       ></div>
       <!-- The keyboard help is read with the separator instead of living in a native title. -->
-      <span id="shell-panel-resize-help" class="tpi-sr-only">
+      <span id="shell-panel-resize-help" class="tpi-sr-only shell-panel-resize-help">
         {{ 'navbar.panel.resizeHelp' | t }}
       </span>
     </div>
@@ -264,6 +264,14 @@ function pathOf(url: string): string {
 
       .shell {
         height: 100%;
+      }
+
+      /*
+       * The separator's keyboard help is visually hidden. Left at its static place, under the
+       * full-height shell, it would make the document a pixel taller than the viewport.
+       */
+      .shell-panel-resize-help {
+        top: 0;
       }
 
       /* The kit's content panel is the scroll container: this column fills it. */

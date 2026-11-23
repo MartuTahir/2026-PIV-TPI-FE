@@ -2261,6 +2261,56 @@ describe('ComposeQuizPageComponent', () => {
       expect(draft.kind === 'draft' && 'aiCorrection' in draft.request).toBe(false);
     });
 
+    describe('a course whose AI cannot be confirmed', () => {
+      /** Answers the course without telling whether it has AI, as the fallback read does. */
+      async function answerCourseWithoutAi(): Promise<void> {
+        TestBed.tick();
+        for (const request of courseRequests()) {
+          request.flush({ id: courseCohortId });
+        }
+        await fixture.whenStable();
+        TestBed.tick();
+        fixture.detectChanges();
+      }
+
+      const notice = (): HTMLElement | null =>
+        (fixture.nativeElement as HTMLElement).querySelector('[data-course-ai-unconfirmed]');
+
+      it('says so where "Correct with AI" goes and still adds the question, by key terms only', async () => {
+        await start();
+        page.openNewQuestion();
+        page.chooseNewType('OPEN_ANSWER');
+        await answerCourseWithoutAi();
+        const form = editorForm();
+        form.statement.set('HTTP no guarda estado.');
+        form.openInstructions.set('Justificá tu respuesta.');
+
+        expect(page.editorCourseAiUnconfirmed()).toBe(true);
+        expect(form.courseAiUnconfirmed()).toBe(true);
+        expect(notice()).not.toBeNull();
+
+        page.confirmEditor();
+
+        const [draft] = page.selected();
+        expect(draft.kind === 'draft' && draft.request).toBeTruthy();
+        expect(draft.kind === 'draft' && draft.request?.aiCorrection).toBeFalsy();
+      });
+
+      it('reads the course again on retry and offers the AI correction once it is confirmed', async () => {
+        await start();
+        page.openNewQuestion();
+        page.chooseNewType('OPEN_ANSWER');
+        await answerCourseWithoutAi();
+
+        editorForm().courseAiRetry.emit();
+
+        expect(await answerCourse(true)).toHaveLength(1);
+        expect(page.editorCourseAiUnconfirmed()).toBe(false);
+        expect(page.courseHasAi()).toBe(true);
+        expect(notice()).toBeNull();
+      });
+    });
+
     it('lists what is missing instead of adding an incomplete question', async () => {
       await start();
       page.openNewQuestion();

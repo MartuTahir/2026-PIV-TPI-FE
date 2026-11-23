@@ -1594,6 +1594,112 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
   });
 });
 
+describe('ChallengeNodeCreatePageComponent — prerequisites of a recovery node', () => {
+  const required: Activity = {
+    id: 'node-a',
+    name: 'Nodo A',
+    type: 'theoretical-challenge',
+    isMandatory: true,
+    positionX: 0,
+    positionY: 0,
+  };
+  const other: Activity = { ...required, id: 'node-b', name: 'Nodo B' };
+  const recovery: Activity = {
+    id: 'node-recovery',
+    name: 'Recuperación',
+    type: 'practical-challenge',
+    challengeId: CREATED.id,
+    isMandatory: true,
+    livesPolicy: 'RECOVERY',
+    positionX: 0,
+    positionY: 0,
+    available: true,
+    rule: { op: 'AND', operands: [{ elementId: 'node-a', elementType: 'NODE' }] },
+  };
+
+  /** Opens the page on a stored node of a unit that also holds two other nodes. */
+  async function edit(node: Activity): Promise<void> {
+    await createPage();
+    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [required, other, node] }]);
+    fixture.componentRef.setInput('nodeId', node.id);
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+  }
+
+  /** Ids of the nodes the finder lists. */
+  const offeredNodes = (): string[] =>
+    page.prerequisiteTree().flatMap(section => section.nodes.map(node => node.id));
+
+  it('keeps the saved prerequisites of a recovery node, only to take them out', async () => {
+    await edit(recovery);
+
+    expect(page.prerequisitesAllowed()).toBe(false);
+    expect(page.prerequisitesRemovable()).toBe(true);
+    expect(page.prerequisitesShown()).toBe(true);
+    expect(offeredNodes()).toEqual(['node-a']);
+
+    // Nothing new can be picked: a node it does not require yet is ignored.
+    page.togglePrerequisite('node-b');
+    expect(page.prerequisiteIds()).toEqual(['node-a']);
+
+    page.togglePrerequisite('node-a');
+    expect(page.prerequisiteIds()).toEqual([]);
+    expect(page.prerequisitesShown()).toBe(false);
+  });
+
+  it('sends the emptied rule, so the saved prerequisites are cleared', async () => {
+    await edit(recovery);
+
+    page.togglePrerequisite('node-a');
+    page.submit();
+    await settle();
+
+    expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+    expect(store.saveNodeEdit.mock.calls[0][3]).toMatchObject({ ruleIds: [] });
+  });
+
+  it('hides the editor of a recovery node that requires nothing', async () => {
+    await edit({ ...recovery, rule: undefined });
+
+    expect(page.prerequisitesShown()).toBe(false);
+    expect(offeredNodes()).toEqual([]);
+  });
+
+  it('offers everything again once the recovery node is switched back to a standard one', async () => {
+    await edit(recovery);
+
+    page.setLivesMode('STANDARD');
+
+    expect(page.prerequisitesAllowed()).toBe(true);
+    expect(offeredNodes()).toEqual(['node-a', 'node-b']);
+    page.togglePrerequisite('node-b');
+    expect(page.prerequisiteIds()).toEqual(['node-a', 'node-b']);
+  });
+
+  it('only empties the rule in remove-only mode: no grouping, no AND / OR switch', async () => {
+    await edit(recovery);
+
+    page.markRuleOperand('node-a');
+    page.setPrerequisiteMode('OR');
+
+    expect(page.ruleMarked()).toEqual([]);
+    expect(page.ruleDraft().op).toBe('AND');
+  });
+
+  it('says a saved minimum XP goes when the node is saved as a recovery one', async () => {
+    await edit({ ...recovery, rule: { op: 'AND', minXp: 200, operands: [] } });
+
+    // The wizard has no field for it: it is said, not dropped silently.
+    expect(page.prerequisitesShown()).toBe(false);
+    expect(page.recoveryDropsMinXp()).toBe(true);
+    expect(page.savedMinXp()).toBe(200);
+
+    page.setLivesMode('STANDARD');
+    expect(page.recoveryDropsMinXp()).toBe(false);
+  });
+});
+
 describe('ChallengeNodeCreatePageComponent — change challenge', () => {
   it('opens the existing challenge picker', async () => {
     await createPage({ realTemplate: true });
@@ -2065,6 +2171,38 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(query['returnTo']).toBe('content');
     expect(query['returnUrl']).toContain('resume=content');
     expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"title":"Parcial"');
+  });
+
+  it('marks the draft for resume before Practical, so a failed preparation is retryable after a reload', async () => {
+    reachPracticalContent();
+    page.form.chooseIdeTutorial(true);
+    createChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL' }));
+    ensureFromMotor.mockReturnValueOnce(throwError(() => new Error('Practical is down')));
+    TestBed.inject(Location).replaceState('/', '', {});
+
+    page.generatePractical();
+    await settle();
+
+    expect(ensureFromMotor).toHaveBeenCalledTimes(1);
+    const [commands] = navigate.mock.calls[0] ?? [];
+    expect(commands).toBeUndefined();
+    const resumedFrom = new URLSearchParams(
+      TestBed.inject(Location).path(true).split('?')[1] ?? '',
+    );
+    expect(resumedFrom.get('resume')).toBe('content');
+    const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? '{}') as {
+      ideTutorial?: boolean;
+      progress?: { challenge?: { id?: string } };
+    };
+    expect(draft.progress?.challenge?.id).toBe(CREATED.id);
+    expect(draft.ideTutorial).toBe(true);
+
+    // The reload reopens Contenido from that draft: same challenge, still a tutorial.
+    fixture.componentRef.setInput('resume', 'content');
+    page.ngOnInit();
+    expect(page.challengeLocked()).toBe(true);
+    expect(page.form.ideTutorial()).toBe(true);
+    expect(page.step()).toBe('content');
   });
 
   it('leaves the first-trip browser back on «Contenido» generated without creating another challenge', async () => {
@@ -4659,6 +4797,91 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
     );
   });
 
+  describe('IDE tutorial switch in «Contenido»', () => {
+    const tutorialSwitch = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('.cn-ide-tutorial generic-switch');
+
+    it('is offered for a practical workspace challenge, off by default', () => {
+      reachPracticalContent();
+      fixture.detectChanges();
+      expect(tutorialSwitch()).not.toBeNull();
+      expect(page.form.ideTutorialChosen()).toBe(false);
+    });
+
+    it('is not offered for a modality that does not open the IDE', () => {
+      reachPracticalContent();
+      page.form.practicalType.set(PracticalChallengeType.SqlQuery);
+      TestBed.tick();
+      fixture.detectChanges();
+      expect(tutorialSwitch()).toBeNull();
+    });
+
+    it('marks Motor and Practical with the same value when it is on', async () => {
+      reachPracticalContent();
+      fixture.detectChanges();
+      createChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL' }));
+      page.form.ideTutorialChosen.set(true);
+
+      page.generatePractical();
+      await settle();
+
+      expect(createChallenge.mock.calls[0][0]).toMatchObject({ ideTutorial: true });
+      expect(ensureFromMotor.mock.calls[0].at(-1)).toBe(true);
+    });
+
+    it('does not mark anything when it is off, and calls the service as always', async () => {
+      reachPracticalContent();
+      fixture.detectChanges();
+      createChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL' }));
+
+      page.generatePractical();
+      await settle();
+
+      expect(createChallenge.mock.calls[0][0]).not.toHaveProperty('ideTutorial');
+      expect(ensureFromMotor.mock.calls[0]).toHaveLength(7);
+    });
+
+    it('does not bring the rules of a resumed node draft back when saving the tutorial node', () => {
+      TestBed.inject(NodeDraftStorage).save({
+        unitId: UNIT_ID,
+        courseSectionId: SECTION_ID,
+        intent: 'challenge',
+        knownIds: [],
+        savedAt: Date.now(),
+        form: {
+          title: 'Parcial',
+          description: '',
+          url: '',
+          isMandatory: true,
+          heading: '',
+          nodeType: 'practical-challenge',
+          usesAi: true,
+          aiMode: 'AGENT',
+          agentLevel: 'AGENTIC',
+          allowedRetries: 2,
+          timeLimitMinutes: 20,
+          allowedItemEffects: [ITEM_EFFECTS[0]],
+        },
+      });
+      fixture.componentRef.setInput('resumeNodeDraft', '1');
+      fixture.detectChanges();
+      page.form.chooseIdeTutorial(true);
+
+      expect(page.nodeAi()).toBe('on');
+      expect(page.nodeRetries()).toBe('2');
+      expect(page.nodeTimeLimit()).toBe('20');
+      const dto = (page as unknown as { nodeDto: () => NewActivity }).nodeDto();
+      expect(page.form.ideTutorial()).toBe(true);
+      expect('usesAi' in dto).toBe(false);
+      expect('aiMode' in dto).toBe(false);
+      expect('agentLevel' in dto).toBe(false);
+      expect('allowedRetries' in dto).toBe(false);
+      expect('timeLimitMinutes' in dto).toBe(false);
+      expect('allowedItemEffects' in dto).toBe(false);
+      expect('aiRoles' in dto).toBe(false);
+    });
+  });
+
   it('offers the stack only once a technology that has one is picked (Figma 2.10a/2.10b)', () => {
     reachPracticalContent();
     selection().stackOptions.set([SPRING]);
@@ -5536,6 +5759,45 @@ describe('ChallengeNodeCreatePageComponent — «Siguiente» button', () => {
     const hint = host().querySelector('[data-testid="step1-missing-hint"]');
     expect(hint?.getAttribute('role')).toBe('status');
     expect(hint?.textContent?.trim()).toBe('Falta el título y el tipo de desafío.');
+  });
+
+  it('replaces «Reglas» with a notice for the IDE tutorial and never blocks it', () => {
+    page.form.title.set('Parcial');
+    page.form.type.set('PRACTICAL');
+    page.form.chooseIdeTutorial(true);
+    page.next();
+    fixture.detectChanges();
+
+    expect(page.step()).toBe('rules');
+    expect(host().querySelector('app-challenge-rules-step')).toBeNull();
+    expect(host().querySelector('[data-testid="tutorial-rules-notice"]')).not.toBeNull();
+    expect(page.rulesStepValid()).toBe(true);
+    expect(page.nextBlocked()).toBe(false);
+    expect(page.form.settings().llmAllowed).toBe(false);
+    expect(page.form.aiEvaluator()).toBe(false);
+  });
+
+  it('brings «Reglas» back when the tutorial is switched off', () => {
+    page.form.title.set('Parcial');
+    page.form.type.set('PRACTICAL');
+    page.form.chooseIdeTutorial(true);
+    page.next();
+    page.form.chooseIdeTutorial(false);
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-challenge-rules-step')).not.toBeNull();
+    expect(host().querySelector('[data-testid="tutorial-rules-notice"]')).toBeNull();
+  });
+
+  it('offers no exam mode for the IDE tutorial', () => {
+    page.form.title.set('Parcial');
+    page.form.type.set('PRACTICAL');
+    expect(page.examAvailable()).toBe(true);
+    page.form.chooseIdeTutorial(true);
+    page.setExamMode(true);
+
+    expect(page.examAvailable()).toBe(false);
+    expect(page.examOn()).toBe(false);
   });
 
   it('keeps Siguiente on with the rules hint on invalid rules and drops it once valid', () => {

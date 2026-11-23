@@ -110,7 +110,7 @@ const NEAR_DEADLINE_MS = 3 * 24 * 60 * 60 * 1000;
             }
           </div>
 
-          <a class="goal-title-link" [routerLink]="link(courseId(), 'goals', goal().goalId)">
+          <a class="goal-title-link" [routerLink]="openLink()">
             @if (rewardKind(); as kind) {
               <app-item-art
                 class="goal-icon"
@@ -298,6 +298,13 @@ export class GoalCardComponent {
   readonly displayPercent = computed(() => this.overTargetPercent() ?? this.goal().progressPercent);
 
   readonly actions = computed(() => goalActionsFor(this.goal().status, this.readOnly()));
+
+  /** The card opens the editor in the side panel when the goal can be edited, its detail otherwise. */
+  protected readonly openLink = computed(() =>
+    this.actions().includes('edit')
+      ? this.link(this.courseId(), 'goals', this.goal().goalId, 'edit')
+      : this.link(this.courseId(), 'goals', this.goal().goalId),
+  );
 
   /** Only non-destructive primary actions stay as buttons (publishing a draft). */
   protected readonly visibleActions = computed(() =>

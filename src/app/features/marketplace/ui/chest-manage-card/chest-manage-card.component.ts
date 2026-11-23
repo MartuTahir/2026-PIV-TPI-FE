@@ -97,7 +97,7 @@ const CARD_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
             </span>
             <div class="identity-text">
               <!-- Stretched link: the whole card opens the detail; the actions stay above it. -->
-              <a class="chest-title-link" [routerLink]="detailLink()">
+              <a class="chest-title-link" [routerLink]="openLink()">
                 <!-- ui-review: a long name is clamped to two lines; the hover shows it whole and the heading keeps it for screen readers -->
                 <h3 class="chest-title" [attr.title]="chest().name">{{ chest().name }}</h3>
               </a>
@@ -238,6 +238,13 @@ export class ChestManageCardComponent {
 
   protected readonly detailLink = computed(() =>
     this.link(this.courseId(), 'chests', this.chest().chestId),
+  );
+
+  /** The card opens the editor in the side panel when the chest can be edited, its detail otherwise. */
+  protected readonly openLink = computed(() =>
+    this.actions().some(item => item.action === 'edit')
+      ? this.link(this.courseId(), 'chests', this.chest().chestId, 'edit')
+      : this.detailLink(),
   );
 
   /**

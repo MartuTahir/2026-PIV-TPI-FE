@@ -519,6 +519,8 @@
       "ROADMAP_RULE_MIN_XP_NEGATIVE": "Minimum XP cannot be negative. Correct it and save again.",
       "ROADMAP_NODE_RETRIES_OUT_OF_RANGE": "Retries exceed the allowed limit. Check the value in Edit and save again.",
       "ROADMAP_NODE_RECOVERY_NODE_REFERENCED": "That node is still a prerequisite of another node: remove that dependency before turning it into a recovery node.",
+      "ROADMAP_NODE_RECOVERY_HAS_PREREQUISITES": "A life-recovery node cannot have prerequisites: it opens as soon as the student runs out of lives.",
+      "ROADMAP_NODE_RECOVERY_NODE_HAS_PREREQUISITES": "That node still has prerequisites: remove them before turning it into a recovery node.",
       "ROADMAP_NODE_RECOVERY_SYSTEM_MANAGED": "The platform creates the life recovery node automatically: a node cannot be created as or turned into a recovery node from the editor.",
       "ROADMAP_COURSE_ARCHIVED": "The course is archived: its roadmaps are read-only.",
       "ROADMAP_RANKING_ORDER_REQUIRES_PRIMARY": "To rank by grades, create a primary roadmap or select XP.",
@@ -12698,6 +12700,7 @@
       "selectedCountOne": "{{ count }} selected",
       "approveSetHint": "When no question is left pending, approve the set: the version closes and you can add the approved questions to the bank.",
       "openVersion": "Open a new version",
+      "courseAiUnconfirmed": "AI grading is not available for now. The open questions are still imported and graded by key terms. Retry before importing if you want to turn it on.",
       "actionError": "The action could not be completed",
       "approveAnyway": "Approve anyway",
       "importTitle": "Add to the bank",
@@ -13925,11 +13928,11 @@
           "clearSearch": "Clear search",
           "moreLabel": "Filter by metric values",
           "rangeMin": "{{ metric }}: minimum",
-          "rangeMax": "{{ metric }}: maximum"
-        },
-        "truncated": {
-          "title": "Showing the first {{ shown }} of {{ total }} rows",
-          "body": "Narrow the period or group by fewer dimensions to see them all. The exported file does hold every row."
+          "rangeMax": "{{ metric }}: maximum",
+          "searchValues": {
+            "loading": "Loading the values to search: for now the search does not cover every column.",
+            "error": "The values of some columns could not be loaded, so the search leaves them out."
+          }
         }
       },
       "form": {
@@ -20753,7 +20756,6 @@
       "export": "Export undelivered",
       "exportFileName": "undelivered-invitations",
       "sendToNotInvited": "Send pending",
-      "refresh": "Refresh statuses",
       "summary": {
         "label": "Invitation summary",
         "stats": {
@@ -24416,6 +24418,8 @@
       "csvSuccessTitle": "File processed",
       "dropTitle": "Drag the CSV file here",
       "dropHint": "or click to pick it. Only .csv files are accepted.",
+      "templateHint": "The file carries one institutional email per row, under the column",
+      "templateDownload": "Download template",
       "fileErrorTitle": "Check the file",
       "processing": "Processing...",
       "upload": "Upload roster",
@@ -24778,6 +24782,11 @@
         "existing": {
           "title": "There is already a class today",
           "body": "This course already has a class dated today. Do you want to continue with it or create another one?",
+          "bodyMany": "This course already has several classes of this kind dated today. Choose which one to continue or create another one.",
+          "pickLabel": "Class to continue",
+          "option": "Class {{ number }} · {{ method }}",
+          "running": "Running",
+          "closed": "Closed",
           "labelField": "Label of the new class (optional)",
           "labelHint": "For example, “Before the break” or “After the break”.",
           "continue": "Use the existing one",
@@ -24895,6 +24904,10 @@
           "menu": {
             "base": "Attendance",
             "tags": "Tags"
+          },
+          "scroll": {
+            "previous": "Earlier classes",
+            "next": "Later classes"
           }
         }
       },
@@ -24922,7 +24935,8 @@
         },
         "method": {
           "MANUAL": "Manual",
-          "QR": "QR"
+          "QR": "QR",
+          "QR_EXIT": "Exit QR"
         },
         "noun": "classes"
       },
@@ -25247,7 +25261,7 @@
         "title": "Today's class · {{ day }}",
         "none": "You have not taken attendance yet. Choose how.",
         "done": "You already took attendance today. If you need another one, choose how.",
-        "running": "A class is in progress: {{ method }}.",
+        "running": "A class is running: {{ method }}. You can go back to it or open another one.",
         "resume": "Back to the class",
         "loadError": "We could not check whether there are classes today. You can retry or choose how to take attendance anyway."
       },
@@ -28468,6 +28482,9 @@
     "openHelp": "You grade it: the quiz is graded later.",
     "aiCorrectionLabel": "Correct with AI",
     "aiCorrectionHint": "The AI suggests a score and feedback for each answer; you decide in the correction queue.",
+    "courseAiUnconfirmedTitle": "We could not confirm whether this course has AI",
+    "courseAiUnconfirmedBody": "AI grading is not available for now. You can still save the question: it is graded by key terms. Retry if you want to turn AI grading on.",
+    "courseAiRetry": "Retry",
     "promptLabel": "What the student has to do",
     "promptPlaceholder": "E.g.: «Explain it with your own example»",
     "rubricLabel": "Model answer (optional)",
@@ -29117,6 +29134,20 @@
       "requested": "The suggestion is still being prepared.",
       "unavailable": "The AI could not grade this answer. Grade it by hand.",
       "aiFailedTerms": "The AI could not grade this answer. This suggestion is by key terms: check it before entering the grade.",
+      "stalled": "It is taking longer than expected: you can grade it by hand meanwhile.",
+      "refresh": "Refresh status",
+      "aiUnavailable": {
+        "blankAnswer": "The student did not answer.",
+        "aiDisabled": "The AI is not available in this course.",
+        "functionOff": "Your institution turned off grading with AI.",
+        "teacherKeyRequired": "Your AI key is missing.",
+        "teacherKeySuspended": "Your AI key is suspended.",
+        "teacherKeyNoBalance": "Your AI key has no credit.",
+        "usageCap": "The AI usage limit was reached.",
+        "technical": "The AI did not respond.",
+        "gradeByHand": "Grade it by hand.",
+        "reviewTerms": "Check the suggestion by key terms."
+      },
       "noMaterial": "No material to suggest from: grade it by hand.",
       "review": "The AI could not decide: review it yourself.",
       "suspectTitle": "Suspicious answer",
@@ -29159,6 +29190,7 @@
       "refresh": "Refresh status",
       "requestedBody": "The previous suggestion stays until the new one arrives. Meanwhile it cannot be accepted.",
       "failed": "The new analysis could not be done. The previous suggestion stays.",
+      "notApplied": "The AI was not applied. The previous suggestion stays.",
       "completed": "Re-analyzed suggestion ({{ count }}/{{ max }})",
       "limitReached": "All {{ max }} new analyses of this answer were used.",
       "sent": "We asked the AI for a new analysis. The suggestion updates by itself when it arrives.",
@@ -31377,6 +31409,7 @@
     "relationUpdated": "Relationship updated",
     "relationUpdateFailed": "The relationship could not be updated",
     "rulesSaved": "Rules saved",
+    "recoveryRuleNotRestored": "The node could not be saved and its prerequisites had already been taken out: add them again if you need them.",
     "rulesFailed": "The rules could not be saved. Check conditions and groups, remove duplicates or cycles and save again.",
     "availabilitySaved": "Availability saved",
     "availabilityFailed": "Availability could not be saved. Refresh the roadmap to check its state and change it again if needed.",
@@ -34626,16 +34659,16 @@
     "unsavedLeave": {
       "title": "Leave without saving your changes?",
       "message": {
-        "files": "There are unsaved changes in the files: {{ files }}.",
+        "files": "There are unsaved changes in the challenge: {{ files }}.",
         "rubric": "There are unsaved changes in the rubric: {{ rubric }}.",
-        "both": "There are unsaved changes in the files ({{ files }}) and in the rubric ({{ rubric }}).",
+        "both": "There are unsaved changes in the challenge ({{ files }}) and in the rubric ({{ rubric }}).",
         "budget": "There is an unsaved change in the assistant's turn budget.",
         "saving": "A save is still in progress."
       },
       "warning": {
-        "files": "The files keep a local draft in this browser, but they are not saved in the challenge.",
+        "files": "Your changes keep a local draft in this browser, but they are not saved in the challenge.",
         "rubric": "The rubric is not saved automatically: if you leave now, its changes are lost.",
-        "both": "The rubric is not saved automatically and its changes are lost if you leave. The files keep a local draft in this browser, but they are not saved in the challenge.",
+        "both": "The rubric is not saved automatically and its changes are lost if you leave. Your changes keep a local draft in this browser, but they are not saved in the challenge.",
         "budget": "The budget is not saved automatically: if you leave now, the change is lost.",
         "saving": "If you leave now, the save may not complete."
       },
@@ -34695,10 +34728,6 @@
       "csharpBugFixingReadme": "# Shipping: delivery cost\n\nSample C# project (.NET 10 and MSTest) for a **bug fixing** challenge.\n\n## What it does\n\n`Shipping.ShippingCostCents`, in `src/Exercise/Shipping.cs`, computes what the customer pays for shipping. Amounts are in cents (integers), so there is no rounding.\n\n## Rules\n\n- Standard shipping costs 799 cents (7.99).\n- If the cart total is 5000 cents (50.00) **or more**, standard shipping is free.\n- The express service always adds 1500 cents (15.00), also when standard shipping is free.\n- A negative total is not valid: it is rejected with `ArgumentOutOfRangeException`.\n\n## What is asked\n\nThe project compiles and the visible tests pass, but there is a bug those tests do not catch. Find it and fix it without breaking the rest of the behavior. The tests of the fix, which you cannot see, check the rules above.\n\n## How to check\n\n```\ndotnet test visible/VisibleTests.csproj\n```\n\nA compilation failure is a different problem from the bug you have to fix: check your code before going on.",
       "javascriptBugFixingReadme": "# Shipping: delivery cost\n\nSample JavaScript project (Node 22 and Vitest) for a **bug fixing** challenge.\n\n## What it does\n\n`shippingCostCents`, in `src/shipping.js`, computes what the customer pays for shipping. Amounts are in cents (integers), so there is no rounding.\n\n## Rules\n\n- Standard shipping costs 799 cents (7.99).\n- If the cart total is 5000 cents (50.00) **or more**, standard shipping is free.\n- The express service always adds 1500 cents (15.00), also when standard shipping is free.\n- A negative total is not valid: it is rejected with `RangeError`.\n\n## What is asked\n\nThe project runs and the visible tests pass, but there is a bug those tests do not catch. Find it and fix it without breaking the rest of the behavior. The tests of the fix, which you cannot see, check the rules above.\n\n## How to check\n\n```\nnpm ci\nnpm test\n```\n\nA syntax error, or an `npm` that does not start, is a different problem from the bug you have to fix: check your code before going on.",
       "typescriptRefactoringReadme": "# Tickets: price table\n\nSample TypeScript project (Node 22 and Vitest) for a **refactoring** challenge.\n\n## What it does\n\n`priceCents`, in `src/ticket-pricer.ts`, computes the price of a ticket in cents (integers) from the age, whether the person is a student, whether it is the weekend and whether they are a member.\n\n## Rules (the current behavior is correct)\n\n| Category | Who | Base price | Weekend surcharge |\n| --- | --- | --- | --- |\n| Child | under 12 | 600 | 100 |\n| Senior | 65 or older | 800 | 100 |\n| Student | 12 to 64, student | 900 | 200 |\n| General | everyone else | 1200 | 200 |\n\n- Age decides before the student flag.\n- Being a member takes 100 cents off any ticket.\n- A negative age is rejected with `RangeError`.\n\n## What is asked\n\nRefactor `priceCents` so the code is simpler and less repetitive **without changing any price**. The tests you cannot see check that the behavior is kept, and the challenge policy measures how much the code improved.\n\n## How to check\n\n```\nnpm ci\nnpm run build\nnpm test\n```\n\nA TypeScript compile error, or an `npm` that does not start, is not part of the exercise: check your code before going on.",
-      "unavailableNotJava": "The sample challenge exists for Java and, for bug fixing and refactoring, also for TypeScript and C#; for bug fixing, also for JavaScript: this challenge uses another language or type.",
-      "unavailableBackendExcluded": "The sample challenge is the Java project and the evaluation does not select the backend. Add it to selected_components in tests/composition-evaluation.json to load it.",
-      "unavailableComposed": "The sample challenge is not offered over a composed project (components/ folder), because it would leave it with two incompatible trees.",
-      "unavailablePending": "Wait until the repository template finishes preparing: then you can load the sample.",
       "tooltipBugFixing": "Replace the files with a bug-fixing sample: its starter code has a defect that a private test detects on purpose",
       "tooltipRefactoring": "Replace the files with a refactoring sample: its starter code works and the policy in tests/refactoring.yml measures how much it improves",
       "confirmMessageBugFixing": "The current draft will be replaced by a bug-fixing sample whose starter code fails a private test on purpose. Nothing is saved until you press Save.",
@@ -34800,7 +34829,117 @@
       "javaOnly": "Only the tests of the Java project run: plant the bug in Java. The frontend comes with the challenge but is not graded.",
       "eitherProject": "The tests of the Java project and of the frontend run: the bug can be in either of them. One private test failing in one of them is enough."
     },
-    "budgetInvalid": "The assistant's turn budget has an invalid value: fix it in the execution tab."
+    "budgetInvalid": "The assistant's turn budget has an invalid value: fix it in the execution tab.",
+    "risk": {
+      "confirm": {
+        "message": "{{ rule }} Changing it can break running and grading and leave the exercise unusable. Do you want to continue?",
+        "confirm": "Open anyway",
+        "rules": {
+          "compositionJson": {
+            "title": "Stack configuration",
+            "description": "Describes the stack configuration of the exercise and is generated automatically."
+          },
+          "evaluationJson": {
+            "title": "Evaluation configuration",
+            "description": "Describes what is evaluated and where, and is generated automatically."
+          },
+          "gradingYml": {
+            "title": "Grading configuration",
+            "description": "Describes how the exercise is run and graded, and is generated automatically."
+          },
+          "hiddenDotnetRestore": {
+            "title": "Hidden tests configuration",
+            "description": "Describes how the hidden tests are prepared for grading."
+          }
+        }
+      },
+      "banner": {
+        "critical": "Critical file"
+      },
+      "move": {
+        "title": "Move a protected file",
+        "message": "{{ rule }} If you rename or move it, the platform may no longer find it. Continue?",
+        "confirm": "Continue"
+      },
+      "level": {
+        "critical": "Critical file: changing it can break the grading of every submission",
+        "caution": "Sensitive file: read the notice before changing it"
+      },
+      "rules": {
+        "compositionJson": "It describes the components (ids, folders, technology, stack); the platform freezes it on publish and it drives how the challenge runs and is graded, so changing id, root, stack_id or technology_id breaks running and grading.",
+        "tpiReserved": "This is a folder reserved for the platform; files added here are discarded when the template is built and never reach the student.",
+        "evaluationJson": "It defines which components are graded, where each one's code lives (source_root) and its hidden tests; if it changes, the Sandbox may not find the student's code and grading fails with INFRA_FAILED only after the submissions.",
+        "gradingYml": "It defines the environment, limits and suites of the grading; a mistake here makes the Sandbox reject or not grade the submissions.",
+        "hiddenTests": "Each hidden test has to stay in its component's folder; if it moves out, the suite is left without a component (GRADING_SUITE_WITHOUT_COMPONENT) and cannot be published.",
+        "hiddenJavaTests": "Hidden Java tests have to be in the ar.edu.utn.hidden package; if the package or the path changes, the grading.yml selectors stop finding them.",
+        "starterTest": "This test always passes and gives 1 point for any code; if it is the component's only test, the component passes without solving anything.",
+        "hiddenDotnetRestore": "They are the exact pair the Sandbox restores in locked mode; if one changes without the other, the restore fails and nothing is graded.",
+        "gitignore": "It excludes node_modules/, target/, dist/, .angular/, bin/ and obj/; if those entries are removed, generated folders get uploaded, validation fails and the repo can exceed the size limits.",
+        "pom": "Grading does not use Maven: it compiles only with the image's jars, Spring Boot 4.0.9 and Java 21, with no network. Review the marked lines before changing them.",
+        "applicationProperties": "It configures how the backend starts on the Desktop and in grading; review the marked lines.",
+        "schemaSql": "It defines the tables the app creates on startup; if it changes without updating entities and tests, the app does not start or the hidden tests fail.",
+        "dataSql": "It loads the sample data, which must always be the same; if it changes, the hidden tests that expect those rows fail.",
+        "testApplicationProperties": "During grading it overrides the one in src/main/resources; if it is added or changed, the grading configuration differs from the Desktop one.",
+        "applicationClass": "This is the main Spring Boot class the hidden tests start; if it is renamed, moved to another package or loses @SpringBootApplication, the tests cannot start the app.",
+        "visibleTests": "Grading compiles the whole component together; if a visible test does not compile, the whole component scores 0.",
+        "mavenWrapper": "They are not used (the wrapper is not needed); if added with paths outside the component they fail, because the project does not run at the repo root.",
+        "ngPackageJson": "The Desktop installs and starts the frontend from this file; review the marked lines.",
+        "ngPackageLock": "It is required and pins the exact versions npm ci installs; if it is deleted or out of sync with package.json, the install fails and the student cannot start the frontend.",
+        "ngAngularJson": "It configures how the frontend is built and served on the Desktop; review the marked lines.",
+        "ngTsconfig": "It sets strict mode, the ES2022 target and bundler resolution; it is required and, if changed, the code may stop compiling on the Desktop.",
+        "ngTsconfigApp": "It defines which files the app compiles (src/main.ts); it is required and, if changed, Angular cannot find the entry point.",
+        "ngProxyConf": "It forwards /api to the backend using process.env.TPI_API_TARGET, which the Desktop injects; if localhost or a fixed URL is used, the frontend cannot reach the backend inside the session.",
+        "ngEntryFiles": "These are required files of the Angular layout; if they are renamed or moved, the template does not validate and the frontend does not start.",
+        "jsPackage": "Grading ignores them and uses its own libraries (vitest 5.0.3, jsdom 31, TypeScript 5.9.3); if a package that is not there is imported, the hidden tests fail.",
+        "jsTsconfig": "Grading ignores them and compiles with tsc --strict and fixed flags; if the configuration is relaxed, the code compiles on the Desktop but fails in grading.",
+        "jsBundlerConfig": "Grading uses its own configuration (jsdom with globals: true); if it is customized, it may behave differently on the Desktop and in grading.",
+        "dotnetGlobalJson": "It pins SDK 10.0.401; if changed, the project does not build with the image's SDK.",
+        "dotnetPackagesLock": "Restore runs in locked mode with no network; if it changes or gets out of sync with the .csproj, the restore fails.",
+        "dotnetNugetConfig": "It points to the local package cache; if external sources are added, they fail because there is no network.",
+        "dotnetExerciseCsproj": "Its path is fixed and the tests reference it; if it is moved or gets Target, Exec, Import or UsingTask added, validation or the build fails.",
+        "dotnetBuildProps": "They would run in the student's build, so adding them is a validation error."
+      },
+      "lines": {
+        "compositionIdentity": "The id, stack_id and technology_id define how the component runs and is graded; changing them breaks running and grading.",
+        "compositionRoot": "Each component's folder has to match the real folder and the evaluation's source_root (components/<id> for a stack backend, frontend for the front); if moved by hand, it stops matching the tests and the grading.",
+        "compositionTests": "It says where the visible tests are; if it does not match the real folder, the student cannot run their tests from the Desktop.",
+        "evaluationSourceRoot": "It tells where the code of the graded component is; if it does not match the real folder, the Sandbox cannot find the student's code.",
+        "gradingProfile": "It defines the grading environment (java21-spring, java21-junit, node22-vitest, dotnet10-mstest); if changed, the Sandbox rejects every submission because it does not match the profile the platform dispatches.",
+        "gradingSuiteToComponent": "The platform generates it and assigns each suite to a component; if edited by hand, a suite can be left without a component and the grading configuration becomes invalid.",
+        "gradingLimits": "It defines the time and memory of each grading run; if it exceeds the profile's maximum (60 s on Spring), the submission is rejected or cut off by timeout.",
+        "gradingClasses": "It names the test classes or files that run; if a test is renamed or moved without updating it, the suite runs nothing and that score is lost.",
+        "hiddenJavaPackage": "Hidden Java tests have to be in the ar.edu.utn.hidden package; if the package changes, the grading.yml selectors stop finding them.",
+        "pomDependencies": "Grading does not use Maven, only the jars already in the image (web, data-jpa, actuator, h2, test, springdoc 3.2.0); if another dependency is added, it builds on your machine but not in grading, and everyone scores 0.",
+        "pomParent": "Grading always uses Spring Boot 4.0.9; if the version changes, code that uses different APIs does not compile in grading.",
+        "pomJavaVersion": "The environment is Java 21; if changed, features of another version fail on the Desktop or in grading.",
+        "pomBootPlugin": "The Desktop Run button uses it to run mvn spring-boot:run; if removed, the student cannot start the backend.",
+        "pomExtraBuild": "Extra plugins and repositories do not exist in grading, which has no network, and on the Desktop they need downloads; if added, running may fail or be slow.",
+        "propsServerPort": "The Desktop and the frontend expect the backend on port 8080; if changed, the server is not detected as started and the frontend cannot find it.",
+        "propsServerAddress": "The backend has to listen on all interfaces; if 127.0.0.1 or localhost is set, the frontend and the API view cannot reach it.",
+        "propsDatasource": "It configures in-memory H2 (jdbc:h2:mem:...;DB_CLOSE_DELAY=-1); if switched to another database or DB_CLOSE_DELAY is removed, the app does not start or loses its data, because grading has no network or other database.",
+        "propsSqlInit": "The schema and sample data come from schema.sql and data.sql, with ddl-auto=none; if changed, the database ends up empty or duplicated and the hidden tests fail.",
+        "propsSpringdoc": "It defines the OpenAPI and Swagger UI paths the Desktop API view uses; if changed, that view stops working.",
+        "propsManagement": "/actuator/health is the stack's startup check; if it is disabled or moved, the backend is never considered started.",
+        "applicationClass": "This is the main Spring Boot class the hidden tests start; if it is renamed, moved to another package or loses @SpringBootApplication, the tests cannot start the app.",
+        "packageStart": "The Desktop runs npm start, which has to be ng serve --host 0.0.0.0 --proxy-config proxy.conf.js; without --host 0.0.0.0 the server is not detected and without the proxy /api does not reach the backend.",
+        "packageInstallScripts": "Install scripts are forbidden for security; if added, the template validation fails.",
+        "packageDependencies": "The student's dependencies come from the template's lockfile; if added or versions change, the student has to download them, and without a network the run fails.",
+        "packageAngularVersions": "The template uses Angular ^22 with TypeScript ~6.0 on Node 22; if the version changes, it may become incompatible with Node 22 or the configured builder.",
+        "packageUnsupportedSources": "Dependencies from git, http, file: or a path are not supported; if used, the template validation fails.",
+        "angularBuilder": "It uses @angular/build:application and @angular/build:dev-server; if the builder changes, the Desktop ng serve may stop working.",
+        "angularServe": "A different port or host makes the Desktop not detect the server, and if the proxy is removed API calls are cut off.",
+        "angularEntryFiles": "They point to src/main.ts, src/index.html and tsconfig.app.json; if those files are renamed without updating these options, the frontend does not build.",
+        "proxyTarget": "It forwards /api to the backend using process.env.TPI_API_TARGET, which the Desktop injects; if localhost or a fixed URL is used, the frontend cannot reach the backend inside the session.",
+        "globalJsonVersion": "It pins SDK 10.0.401; if changed, the project does not build with the image's SDK.",
+        "nugetSources": "It points to the local package cache; if external sources are added, they fail because there is no network.",
+        "csprojTargets": "Adding Target, Exec, Import or UsingTask to the .csproj makes validation or the build fail.",
+        "csprojPackages": "Packages that are not in the image cache cannot be restored without a network, so adding them raises a warning and most likely a failure in grading."
+      },
+      "tag": {
+        "critical": "Critical",
+        "caution": "Sensitive"
+      }
+    }
   },
   "sokoban": {
     "routeTitle": "Warehouse — Code Blocks",
@@ -36432,9 +36571,8 @@
     "totals": {
       "weights": "Total weight: {{ p }} %",
       "weightsHint": "Each weight is the percentage of the grade the test is worth, and all of them must add up to 100 %.",
-      "weightsMissing": "The weights add up to {{ total }} %: {{ amount }} % missing.",
-      "weightsOver": "The weights add up to {{ total }} %: {{ amount }} % too much.",
-      "adjustWeights": "Adjust to 100 keeping proportions",
+      "weightsMissing": "The weights add up to {{ total }} %: {{ amount }} % missing. Fix them or use “Split evenly”.",
+      "weightsOver": "The weights add up to {{ total }} %: {{ amount }} % too much. Fix them or use “Split evenly”.",
       "tooManyMethods": "There are more than 500 methods in total. Remove methods from some test.",
       "tooManyClasses": "There are more than 500 classes in total. Remove some test.",
       "tooManyTests": "There are more than 100 tests. Remove the extra ones.",
@@ -36564,7 +36702,6 @@
       "methodsSkippedMany": "Skipped {{ count }} methods already used by another test: a method can only belong to one test.",
       "actionDuplicateMax": "Duplicate (maximum of 100 reached)",
       "actionsMore": "More actions for {{ name }}",
-      "classFqnHint": "{{ name }} · component {{ component }}",
       "scoringHintProportional": "Adds up according to the tests that pass.",
       "scoringHintAllOrNothing": "Adds up only if all the methods pass.",
       "classFieldLabel": "Test class"
@@ -36733,7 +36870,6 @@
         "imported": "Imported: {{ added }} new and {{ updated }} updated.",
         "created": "{{ count }} tests created.",
         "split": "Weights distributed equally.",
-        "adjust": "Weights adjusted to 100.",
         "button": "Undo",
         "pendingCount": " ({{ count }} pending)"
       },
@@ -37954,6 +38090,7 @@
         "summary": {
           "title": "Review the following fields:"
         },
+        "savingInProgress": "Wait until the current edit finishes saving.",
         "unsavedWarning": "You have unsaved changes in the current editor. Save or cancel them before editing other content.",
         "successPost": "Post updated successfully.",
         "successAnswer": "Answer updated successfully.",
@@ -37994,6 +38131,7 @@
         "submitting": "Posting...",
         "cancel": "Cancel",
         "success": "Comment posted.",
+        "editSuccess": "Comment updated successfully.",
         "errors": {
           "required": "Write a comment before sending it.",
           "tooLong": "The comment cannot be longer than 1000 characters.",
@@ -40701,7 +40839,8 @@
         "difficulty": "Difficulty",
         "modalityLocked": "With {{ language }}, only {{ modality }} is available.",
         "ideTutorial": "IDE tutorial challenge",
-        "ideTutorialHint": "It gives no experience or coins. It is informative, a tutorial for the student."
+        "ideTutorialHint": "It gives no experience or coins. It is informative, a tutorial for the student.",
+        "ideTutorialRulesNotice": "The tutorial uses no AI, retries, pass mark, items, time limit, experience or coins: they are switched off and need no setup."
       },
       "dateTime": {
         "weekdays": {
@@ -42358,6 +42497,7 @@
       "optional": "is optional, so the student may skip it",
       "boundary": "is a unit start or end wired by the system",
       "recovery": "is a life-recovery challenge and is only offered with no lives",
+      "recoveryOwner": "cannot be required by a life-recovery challenge: it opens as soon as the student runs out of lives",
       "containment": "contains this element or sits inside it",
       "cycle": "would close a prerequisite cycle"
     },
@@ -44948,6 +45088,9 @@
       "modeAll": "All of them",
       "modeAny": "Any of them",
       "prerequisitesHint": "Choose the challenge or unit that unlocks this node.",
+      "recoveryNoPrerequisites": "A life-recovery challenge has no prerequisites: it opens as soon as the student runs out of lives.",
+      "recoveryRemovePrerequisites": "A life-recovery challenge cannot have prerequisites: take out the ones it still has to save it.",
+      "recoveryDropsMinXp": "Saving it as a recovery challenge removes the {{ xp }} XP minimum it asked for: a recovery has no requirements.",
       "examMode": "Exam mode",
       "examTimeMissing": "An exam needs a time per attempt.",
       "examGoToRules": "Set it in Rules",
