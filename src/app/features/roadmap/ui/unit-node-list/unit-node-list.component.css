@@ -233,6 +233,7 @@
 
 .compact-node {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   min-height: 2.75rem;
@@ -259,12 +260,33 @@
   gap: var(--space-1);
 }
 
+/* The written notice takes a line of its own under the row, aligned with the icons, so the date is never squeezed. */
+.compact-node > .availability-chip {
+  flex: 0 0 auto;
+  order: 1;
+}
+
 /* Icons and buttons keep their size: only the copy gives way. */
 .compact-node > :not(.compact-node-copy) {
   flex-shrink: 0;
 }
 
+/* The exam cloud starts at the same edge as the 16px icons; it is wider, so it spills into the gap. */
+.compact-node > generic-tooltip > .exam-cloud,
+.compact-node > .exam-cloud {
+  width: 16px;
+  margin-top: 0;
+  justify-content: flex-start;
+}
+
+.compact-node .exam-cloud app-exam-cloud {
+  flex-shrink: 0;
+  width: 1.3rem;
+  height: 1rem;
+}
+
 .compact-node-name {
+  min-width: 0;
   max-width: 100%;
   overflow: hidden;
   display: -webkit-box;
@@ -275,7 +297,7 @@
   font-size: var(--fs-small);
 }
 
-/* Short written notice on the same line as the name: it takes no extra height and no tooltip. */
+/* Short written notice, readable without a tooltip. */
 .availability-chip {
   display: inline-flex;
   align-items: flex-start;
@@ -284,21 +306,22 @@
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
-  padding: 0 var(--space-2);
+  padding: var(--space-1) var(--space-2);
   border: var(--border-width) solid color-mix(in srgb, var(--tpi-primary) 38%, transparent);
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
   color: var(--tpi-primary);
   font-size: var(--fs-micro);
   font-weight: 700;
-  line-height: 1.5;
+  line-height: 1.4;
   white-space: normal;
 }
 
+/* The date stays in one piece; only if the panel is really narrow does it break, at a space. */
 .availability-chip > span:not(.visually-hidden) {
   flex: 1 1 auto;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   white-space: normal;
 }
 

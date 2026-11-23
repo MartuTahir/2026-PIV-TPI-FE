@@ -647,7 +647,7 @@ describe('UnitNodeListComponent', () => {
     expect(el.textContent).not.toContain('Se habilita el');
   });
 
-  it('writes the availability in the compact row itself, on the line of the name and without a tooltip', () => {
+  it('writes the availability in the compact row itself, under the name and without a tooltip', () => {
     const soon = new Date(Date.now() + 10 * 60 * 60 * 1000).toISOString();
     const el = render([{ ...pending, availableUntil: soon }]);
     fixtures.get(el)!.componentRef.setInput('compact', true);
@@ -655,9 +655,8 @@ describe('UnitNodeListComponent', () => {
     const row = el.querySelector('.compact-node')!;
     expect(row.querySelector('.availability-chip')?.textContent).toContain('Últimas horas');
     expect(row.querySelector('.availability-chip-danger')).not.toBeNull();
-    expect(row.querySelector('.compact-node-name')?.nextElementSibling?.className).toContain(
-      'availability-chip',
-    );
+    // The chip has a line of its own under the name, so a date is never squeezed by the buttons.
+    expect(row.lastElementChild?.className).toContain('availability-chip');
   });
 
   describe('what the student lacks for a node rule (HU-59 CA4, T-59.3)', () => {
