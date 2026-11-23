@@ -49,7 +49,11 @@ let nextInstanceId = 0;
     '(document:click)': 'onDocumentClick($event)',
   },
   template: `
-    <div class="field tpi-field">
+    <div
+      class="field tpi-field"
+      [class.is-inline]="inline()"
+      [class.is-pill]="appearance() === 'pill'"
+    >
       <label [for]="id + '-input'" [class.tpi-sr-only]="labelHidden()">
         {{ label() }}
         @if (required()) {
@@ -325,6 +329,58 @@ let nextInstanceId = 0;
       font-size: var(--fs-ui);
       color: var(--tpi-text-secondary, #94a3b8);
     }
+
+    .field.is-inline {
+      flex-direction: row;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    .field.is-inline > label {
+      margin: 0;
+      white-space: nowrap;
+      font-weight: 600;
+    }
+
+    .field.is-inline .anchor {
+      min-width: 15rem;
+    }
+
+    .field.is-pill .control {
+      border-radius: var(--radius-pill);
+      padding-inline: 0.875rem;
+      background: var(--bg-surface);
+      border: var(--border-width) solid var(--border-subtle);
+    }
+
+    .field.is-pill .control:focus-within {
+      border-color: var(--accent-primary-fill);
+      outline: var(--focus-ring-width) solid var(--accent-primary-fill);
+      outline-offset: var(--focus-ring-offset);
+    }
+
+    .field.is-pill .list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.375rem;
+      padding: 0.5rem;
+      border-radius: 1rem;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-pop);
+    }
+
+    .field.is-pill .option {
+      border: 1px solid var(--border-subtle);
+      border-radius: 0.625rem;
+      padding: 0.5rem 0.75rem;
+      background: var(--bg-surface);
+    }
+
+    .field.is-pill .option.is-active {
+      background: color-mix(in srgb, var(--accent-primary-fill) 12%, var(--bg-surface));
+      border-color: var(--accent-primary-fill);
+    }
   `,
 })
 export class SearchableSelectComponent {
@@ -364,6 +420,12 @@ export class SearchableSelectComponent {
    * `valueChange` emits an empty value. Off, leaving always keeps the picked option.
    */
   readonly clearable = input(false);
+  /** Selects the first visible filtered option when pressing Tab while typing. */
+  readonly selectOnTab = input(false);
+  /** Visual style of the trigger and options list. */
+  readonly appearance = input<'default' | 'pill'>('default');
+  /** Places the label to the left of the control instead of above it. */
+  readonly inline = input(false);
 
   /** Emits the value of the option the user picks. */
   readonly valueChange = output<string>();
@@ -531,6 +593,13 @@ export class SearchableSelectComponent {
         }
         break;
       case 'Tab':
+        if (this.selectOnTab() && this.isOpen() && this.typed() && this.query().trim() !== '') {
+          const option = this.filtered()[this.activeIndex()];
+          if (option) {
+            this.pick(option);
+            break;
+          }
+        }
         this.leave();
         break;
     }

@@ -57,7 +57,7 @@
   </header>
 
   @if (cohorts.isLoading() || choosingCourse()) {
-    <generic-page-loading [title]="'accounting.page.loadingCourses' | t" [level]="2" />
+    <app-accounting-skeleton [view]="view()" [label]="'accounting.page.loadingCourses' | t" />
   } @else if (coursesError(); as failure) {
     <app-accounting-load-error [error]="failure" (retry)="cohorts.reload()" />
   } @else if (selected(); as current) {
@@ -263,17 +263,20 @@
                 emptyKey: 'accounting.recent.movementsEmpty',
               }"
             />
-            <a
-              genericButton
-              variant="ghost"
-              size="sm"
-              class="see-more"
-              [routerLink]="movementsPath()"
-              [queryParams]="movementsParams('all')"
-              [attr.aria-label]="'accounting.recent.seeMoreMovements' | t"
-            >
-              {{ 'accounting.recent.seeMore' | t }}
-            </a>
+            <!-- Same foot as the cards above: "Ver más" on the left, pinned to the bottom. -->
+            <div class="card-foot">
+              <a
+                genericButton
+                variant="ghost"
+                size="sm"
+                class="see-more"
+                [routerLink]="movementsPath()"
+                [queryParams]="movementsParams('all')"
+                [attr.aria-label]="'accounting.recent.seeMoreMovements' | t"
+              >
+                {{ 'accounting.recent.seeMore' | t }}
+              </a>
+            </div>
           </generic-section-card>
         </div>
         <!-- Only the first row fits on many screens: this tells there is more below. -->
@@ -287,7 +290,7 @@
         }
       }
     } @else {
-      <generic-page-loading [title]="'accounting.page.loadingEconomy' | t" [level]="2" />
+      <app-accounting-skeleton [view]="view()" [label]="'accounting.page.loadingEconomy' | t" />
     }
   } @else if (allCoursesArchived()) {
     <generic-empty-state

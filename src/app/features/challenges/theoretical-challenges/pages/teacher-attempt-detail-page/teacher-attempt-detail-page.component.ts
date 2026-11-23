@@ -51,6 +51,7 @@ import {
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { MiniProfileService, sameIds } from '../../../../../core/services/mini-profile.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { AppealQueueService } from '../../data-access/appeal-queue.service';
 import { PendingCorrectionBarComponent } from '../../../../courses/ui/pending-correction-bar/pending-correction-bar.component';
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
@@ -1450,22 +1451,34 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     this.trackingTree() ? 'teacherAttempt.backToTracking' : 'teacherAttempt.back',
   );
 
-  /** The crumbs above the page: the course, its grades and the tracking when it came from there. */
+  /** The crumbs above the page: the course, its section (Entregas or Calificaciones) and tracking when opened from there. */
   private readonly parentCrumb = computed<ParentCrumb>(() => {
     const cohortId = this.cohortId();
     if (!cohortId) return null;
-    const crumbs: PageCrumb[] = [
-      { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
-      {
-        label: this.i18n.t('courses.routes.grades.title'),
-        path: `/courses/${encodeURIComponent(cohortId)}/grades`,
-      },
-    ];
+    const cohort = this.cohortContext.cohort();
+    const crumbs: PageCrumb[] = [{ label: this.i18n.t('navbar.items.courses'), path: '/courses' }];
+    if (cohort?.id === cohortId) {
+      crumbs.push({
+        label: cohortDisplayName(cohort),
+        path: `/courses/${encodeURIComponent(cohortId)}/general`,
+      });
+    }
     const tracking = this.trackingTree();
     if (tracking) {
+      crumbs.push(
+        {
+          label: this.i18n.t('courses.routes.gradesSubmissions.title'),
+          path: `/courses/${encodeURIComponent(cohortId)}/submissions`,
+        },
+        {
+          label: this.i18n.t('submissionTracking.title'),
+          path: this.router.serializeUrl(tracking),
+        },
+      );
+    } else {
       crumbs.push({
-        label: this.i18n.t('submissionTracking.title'),
-        path: this.router.serializeUrl(tracking),
+        label: this.i18n.t('courses.routes.grades.title'),
+        path: `/courses/${encodeURIComponent(cohortId)}/grades`,
       });
     }
     return crumbs;

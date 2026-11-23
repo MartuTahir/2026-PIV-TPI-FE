@@ -123,7 +123,7 @@
   margin-inline-start: auto;
 }
 
-/* Exit and save sit at the right edge of the header row. */
+/* Save actions sit at the right edge of the header row. */
 .save-block {
   display: flex;
   flex-direction: column;
@@ -150,6 +150,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: var(--space-2);
   min-width: 0;
   height: 38px;
   padding: 0 var(--space-4);
@@ -604,9 +605,16 @@
 
 .creation-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   padding: 0.75rem;
+  overflow-wrap: anywhere;
   border-bottom: 1px solid var(--tpi-border);
+}
+
+.creation-directory-actions {
+  display: flex;
+  justify-content: flex-start;
 }
 
 .creation-actions {

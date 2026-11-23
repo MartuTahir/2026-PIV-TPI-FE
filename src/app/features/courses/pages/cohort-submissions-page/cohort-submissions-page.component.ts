@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,11 +8,15 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+
+import { catchError, of, throwError } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
   GenericSearchField,
@@ -32,9 +37,12 @@ import { foldText } from '../../../../core/utils/fold-text';
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { CohortRetestEntry } from '../../../challenges/practical-challenges/retest/data-access/challenge-retest.models';
+import { ChallengeRetestService } from '../../../challenges/practical-challenges/retest/data-access/challenge-retest.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { CohortGradesService } from '../../data-access/cohort-grades.service';
-import { challengeSubmissions } from '../../data-access/cohort-grades.view';
+import type { ChallengeSubmissions } from '../../data-access/cohort-grades.models';
+import { CohortGradesSummaryService } from '../../data-access/cohort-grades-summary.service';
+import { challengeSubmissionsOf } from '../../data-access/cohort-grades-summary.view';
 import {
   type PracticalIntegritySummary,
   type TheorySubmissionsSummary,
@@ -42,8 +50,17 @@ import {
   theorySubmissionsSummaryPath,
 } from '../../data-access/submissions-summary.models';
 
-/** Deliveries arrive while the page stays open: the counts are read again this often. */
+/**
+ * Deliveries arrive while the page stays open: the counts are read again this often. Each read is
+ * Motor's summary of the course, a few numbers per challenge, never the grades of every student.
+ */
 const SUBMISSIONS_REFRESH_MS = 30_000;
+
+/** A retest that runs is read this often, so its progress moves on screen without a reload. */
+const RETEST_REFRESH_MS = 5_000;
+
+/** What the retest column says about a challenge, in the order the professor lives it. */
+type RetestLabelKind = 'outdated' | 'running' | 'awaitingAi' | 'ready';
 
 /** The list the table shows: the challenges, or the submissions of one kind in place of them. */
 type SubmissionsView = 'challenges' | 'appeals' | 'integrity';
@@ -95,7 +112,8 @@ const VIEW_KEYS = {
 /**
  * "Entregas" of a course: one row per challenge with how many students submitted, passed and wait for
  * a correction, the most pending first, and the way into the submission tracking of each one. The
- * counts come from the same gradebook the grades tab reads, so they always agree with it.
+ * counts come from Motor's grades summary, the same aggregate the course dashboard reads, so they
+ * always agree with it.
  */
 @Component({
   selector: 'app-cohort-submissions-page',
@@ -103,6 +121,7 @@ const VIEW_KEYS = {
     ErrorStateComponent,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
     GenericSearchField,
@@ -110,6 +129,7 @@ const VIEW_KEYS = {
     GenericTable,
     GenericTableCell,
     PageComponent,
+    RouterLink,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -126,7 +146,7 @@ const VIEW_KEYS = {
               [title]="'courses.submissions.error.title' | t"
               [description]="'courses.submissions.error.description' | t"
               [retryLabel]="'common.actions.retry' | t"
-              (retry)="gradebook.reload()"
+              (retry)="summary.reload()"
             />
           }
           @case ('empty') {
@@ -201,6 +221,50 @@ const VIEW_KEYS = {
                   </ng-template>
                   <ng-template genericTableCell="passed" let-row>
                     <generic-badge tone="success" size="sm">{{ row['passed'] }}</generic-badge>
+                  </ng-template>
+                  <ng-template genericTableCell="retest" let-row>
+                    @switch (row['retestKind']) {
+                      @case ('outdated') {
+                        <a
+                          genericButton
+                          variant="link"
+                          size="sm"
+                          [routerLink]="['/challenges', 'practical', 'retest', row['id']]"
+                          (click)="$event.stopPropagation()"
+                        >
+                          {{ row['retest'] }}
+                        </a>
+                      }
+                      @case ('running') {
+                        <a
+                          genericButton
+                          variant="link"
+                          size="sm"
+                          [routerLink]="['/challenges', 'practical', 'retest', row['id']]"
+                          [queryParams]="{ batch: row['retestBatch'] }"
+                          (click)="$event.stopPropagation()"
+                        >
+                          {{ row['retest'] }}
+                        </a>
+                      }
+                      @case ('ready') {
+                        <a
+                          genericButton
+                          variant="link"
+                          size="sm"
+                          [routerLink]="['/challenges', 'practical', 'retest', row['id']]"
+                          [queryParams]="{ batch: row['retestBatch'] }"
+                          (click)="$event.stopPropagation()"
+                        >
+                          {{ row['retest'] }}
+                        </a>
+                      }
+                      @case ('awaitingAi') {
+                        <generic-badge tone="neutral" appearance="outline" size="sm">
+                          {{ row['retest'] }}
+                        </generic-badge>
+                      }
+                    }
                   </ng-template>
                   <ng-template genericTableCell="pending" let-row>
                     <generic-badge
@@ -416,10 +480,8 @@ export class CohortSubmissionsPageComponent {
     // Every part answered without the permission to show alerts: there is nothing to count.
     return parts.length && parts.every(part => part === null) ? undefined : null;
   });
-  readonly gradebook = inject(CohortGradesService).gradebook(() => {
-    const cohortId = this.cohortId();
-    return cohortId ? { cohortId } : undefined;
-  });
+  /** Motor's grades summary of the course with the challenges of its roadmap. */
+  readonly summary = inject(CohortGradesSummaryService).submissionsResource(this.cohortId);
 
   readonly tablePageSize = persistedPageSize(PAGE_SIZE.dense);
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
@@ -448,19 +510,21 @@ export class CohortSubmissionsPageComponent {
    * read keeps the counts already on screen instead of replacing them with the error.
    */
   private readonly challenges = linkedSignal<
-    ReturnType<typeof challengeSubmissions> | undefined,
-    ReturnType<typeof challengeSubmissions> | undefined
+    ChallengeSubmissions[] | undefined,
+    ChallengeSubmissions[] | undefined
   >({
-    source: () =>
-      this.gradebook.hasValue() ? challengeSubmissions(this.gradebook.value()) : undefined,
+    source: () => {
+      const data = this.summary.hasValue() ? this.summary.value() : undefined;
+      return data ? challengeSubmissionsOf(data.summary, data.columns) : undefined;
+    },
     computation: (next, previous) =>
-      next ?? (this.gradebook.status() === 'error' ? previous?.value : undefined),
+      next ?? (this.summary.status() === 'error' ? previous?.value : undefined),
   });
 
   readonly state = computed<'loading' | 'error' | 'empty' | 'ready'>(() => {
     const challenges = this.challenges();
     if (!challenges) {
-      return this.gradebook.status() === 'error' ? 'error' : 'loading';
+      return this.summary.status() === 'error' ? 'error' : 'loading';
     }
     return challenges.length ? 'ready' : 'empty';
   });
@@ -468,13 +532,18 @@ export class CohortSubmissionsPageComponent {
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const header = (key: string): string => this.i18n.t(`courses.submissions.columns.${key}`);
-    return [
+    const columns: GenericTableColumn[] = [
       { key: 'challenge', header: header('challenge'), sortable: true },
       { key: 'type', header: header('type'), sortable: true, priority: 'secondary' },
       { key: 'submitted', header: header('submitted'), sortable: true, align: 'right' },
       { key: 'passed', header: header('passed'), sortable: true, align: 'right' },
       { key: 'pending', header: header('pending'), sortable: true, align: 'right' },
     ];
+    // The retest column exists only for who may retest, and once the overview was resolved.
+    if (this.permissions.can('retestAttempts') && this.retestOverview.hasValue()) {
+      columns.push({ key: 'retest', header: header('retest'), priority: 'secondary' });
+    }
+    return columns;
   });
 
   readonly actions = computed<GenericTableAction[]>(() => {
@@ -513,8 +582,93 @@ export class CohortSubmissionsPageComponent {
         submitted: challenge.submitted,
         passed: challenge.passed,
         pending: challenge.pendingCorrection,
+        ...this.retestCell(challenge.challengeId),
       }));
   });
+
+  // ---- Retest: what each challenge says about the attempts graded with an older revision ----
+  private readonly retestService = inject(ChallengeRetestService);
+
+  /**
+   * One read of the retest overview of the course, for the professors who may retest. Without the feature or the
+   * access the backend answers 404: that is no error to show, the column just stays empty.
+   */
+  private readonly retestOverview = rxResource({
+    params: () => {
+      const cohortId = this.cohortId();
+      return cohortId && this.permissions.can('retestAttempts') ? cohortId : undefined;
+    },
+    stream: ({ params }) =>
+      // error-toast-exempt: the label is an aid; a failed read leaves the list without it.
+      this.retestService.cohortOverview(params).pipe(
+        catchError((error: unknown) =>
+          // Only a 404 means "no feature or no access"; any other failure is a real error state.
+          error instanceof HttpErrorResponse && error.status === 404
+            ? of({ challenges: [] })
+            : throwError(() => error),
+        ),
+      ),
+  });
+
+  /** The overview by challenge; the last read keeps showing while a background read runs. */
+  private readonly retestByChallenge = computed<ReadonlyMap<string, CohortRetestEntry>>(() => {
+    const overview = this.retestOverview.hasValue() ? this.retestOverview.value() : undefined;
+    return new Map((overview?.challenges ?? []).map(entry => [entry.challengeId, entry]));
+  });
+
+  /** Whether some batch still moves by itself, which is what the 5 seconds refresh is for. */
+  private readonly retestRunning = computed(() =>
+    [...this.retestByChallenge().values()].some(
+      entry => entry.openBatchPhase === 'RUNNING' || entry.openBatchPhase === 'AWAITING_AI',
+    ),
+  );
+
+  /** Reads the overview again while a batch runs; the poll ends with the page. */
+  private readonly keepRetestFresh = pollEvery(
+    () => {
+      if (this.retestRunning() || this.retestOverview.error()) this.retestOverview.reload();
+    },
+    { intervalMs: RETEST_REFRESH_MS, isBusy: () => this.retestOverview.isLoading() },
+  );
+
+  /**
+   * The label of the retest column of a challenge. An open batch says where it stands; otherwise the attempts
+   * with an older revision say how many they are. Nothing at all when there is nothing to say.
+   * @param challengeId the challenge of the row
+   * @returns the text, its kind (which decides the link) and the batch to open
+   */
+  private retestCell(challengeId: string): {
+    retest: string;
+    retestKind: RetestLabelKind | null;
+    retestBatch: string | null;
+  } {
+    const entry = this.retestByChallenge().get(challengeId);
+    const none = { retest: '', retestKind: null, retestBatch: null };
+    if (!entry) return none;
+    const batch = entry.openBatchId;
+    const t = (key: string, params?: Record<string, string | number>): string =>
+      this.i18n.t(`courses.submissions.retest.${key}`, params);
+    switch (entry.openBatchPhase) {
+      case 'RUNNING':
+        return {
+          retest: t('running', { done: entry.done, total: entry.total }),
+          retestKind: 'running',
+          retestBatch: batch,
+        };
+      case 'AWAITING_AI':
+        return { retest: t('awaitingAi'), retestKind: 'awaitingAi', retestBatch: batch };
+      case 'READY':
+        return { retest: t('ready'), retestKind: 'ready', retestBatch: batch };
+      default:
+        return entry.outdated > 0
+          ? {
+              retest: t('outdated', { count: entry.outdated }),
+              retestKind: 'outdated',
+              retestBatch: null,
+            }
+          : none;
+    }
+  }
 
   /** Pending corrections call for attention; none at all stays quiet. */
   pendingTone(row: GenericTableRow): 'gold' | 'neutral' {
@@ -548,9 +702,9 @@ export class CohortSubmissionsPageComponent {
    * background, keeping what is on screen, and at once when the tab is shown again. The summaries of
    * appeals and alerts are not polled: they change seldom and are read when a filter opens.
    */
-  private readonly keepFresh = pollEvery(() => this.gradebook.reload(), {
+  private readonly keepFresh = pollEvery(() => this.summary.reload(), {
     intervalMs: SUBMISSIONS_REFRESH_MS,
-    isBusy: () => this.gradebook.isLoading(),
+    isBusy: () => this.summary.isLoading(),
   });
 
   /** Narrows the challenges to those with something of one kind, or shows them all again. */

@@ -137,6 +137,10 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
 
   readonly sectionId = input<string>();
   readonly cohortId = input<string>();
+  /** Optional secondary roadmap id when opened from a non-primary roadmap. */
+  readonly roadmapId = input<string>();
+  /** Optional roadmap unit id to attach the published repository's reading node to. */
+  readonly nodeUnitId = input<string>();
   /** The published repository to change; absent to publish a new one. */
   readonly contentId = input<string>();
   /** The page the professor came from, to go back to it. */
@@ -173,7 +177,7 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   private readonly courseCohortId = computed(() =>
     this.sectionId() ? this.section()?.courseCohortId : this.cohortId(),
   );
-  readonly canWrite = this.facade.canWrite;
+  readonly canWrite = this.facade.canWriteContentRepository;
   readonly editing = computed(() => !!this.contentId());
 
   /** The materials where the repository lives, only to find the one being changed. */
@@ -321,7 +325,15 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
     // As a page it has its own roadmap store: open the course so the node can be created.
     effect(() => {
       const cohortId = this.courseCohortId();
-      if (cohortId && !this.embedded()) untracked(() => this.roadmapStore()?.ensureOpen(cohortId));
+      const roadmapId = this.roadmapId();
+      if (cohortId && !this.embedded()) {
+        untracked(() => {
+          const store = this.roadmapStore();
+          if (!store) return;
+          if (roadmapId) store.open(cohortId, roadmapId);
+          else store.ensureOpen(cohortId);
+        });
+      }
     });
     // The shell scrolls inside, so a page opened from a long one would keep its scroll: the page
     // starts at its top, and again once it has loaded and grown.
@@ -472,13 +484,17 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   private createReadingNode(content: CourseContent, done: () => void): void {
     const store = this.roadmapStore();
     const sectionId = this.sectionId();
-    if (!store || !sectionId) {
+    const explicitUnitId = this.nodeUnitId();
+    if (!store || (!sectionId && !explicitUnitId)) {
       done();
       return;
     }
     // A unit or a zone: the roadmap keeps a subsection inside its unit.
     const unitOfSection = (): string | undefined =>
-      withSubsections(store.sections()).find(section => section.courseSectionId === sectionId)?.id;
+      sectionId
+        ? withSubsections(store.sections()).find(section => section.courseSectionId === sectionId)
+            ?.id
+        : undefined;
     const create = (unitId: string): void =>
       store.addActivityAfterPrevious(
         unitId,
@@ -489,7 +505,7 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
           done();
         },
       );
-    const unitId = unitOfSection();
+    const unitId = explicitUnitId ?? unitOfSection();
     if (unitId) {
       create(unitId);
       return;
@@ -497,6 +513,7 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
     // A section created a moment ago has no unit yet: Courses is synced once to bring it in.
     store.syncSections({
       quiet: true,
+      includeSecondary: true,
       onOk: () => {
         const synced = unitOfSection();
         if (synced) create(synced);

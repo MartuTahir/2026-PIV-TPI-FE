@@ -6,7 +6,7 @@ const pending = new Map<string, Promise<AnimationClip | null>>();
 const assets = {
   gold: 'winner-samba',
   silver: 'silver-thriller',
-  bronze: 'bronze-dance',
+  bronze: 'winner-breakdance',
 } as const;
 
 /** Each occupied step loads only its own baked dance. */

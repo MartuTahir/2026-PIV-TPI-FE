@@ -29,6 +29,7 @@ import { ApiResponse } from '../../../../core/models/api-response.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import {
   Activity,
+  type BoundaryText,
   CONTENT_LINK_FAILED,
   Connection,
   CourseMaterials,
@@ -838,6 +839,42 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       })),
       this.fail('cloneChallengeActivity'),
     );
+  }
+
+  override updateBoundaryText(
+    courseCohortId: string,
+    sectionId: string,
+    activityId: string,
+    text: BoundaryText,
+  ): Observable<Activity> {
+    void courseCohortId;
+    void sectionId;
+    return this.http
+      .patch<ApiResponse<BackendNodeResponse>>(
+        `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
+        toBackendNodePatchBody({ name: text.name, description: text.description }),
+        quietRequest(),
+      )
+      .pipe(
+        map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
+        this.fail('updateBoundaryText'),
+      );
+  }
+
+  override restoreBoundaries(courseCohortId: string, sectionId: string): Observable<Activity[]> {
+    void courseCohortId;
+    return this.http
+      .post<ApiResponse<BackendNodeResponse[]>>(
+        `${ROADMAP_API_PREFIX}/sections/${sectionId}/boundaries`,
+        {},
+        quietRequest(),
+      )
+      .pipe(
+        map((response: ApiResponse<BackendNodeResponse[]>) =>
+          (response.data ?? []).map(backendNodeToActivity),
+        ),
+        this.fail('restoreBoundaries'),
+      );
   }
 
   override updateActivity(

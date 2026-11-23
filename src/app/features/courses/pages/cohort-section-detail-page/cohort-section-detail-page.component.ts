@@ -8,7 +8,8 @@ import {
   signal,
   viewChildren,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Title } from '@angular/platform-browser';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { finalize } from 'rxjs';
 
@@ -396,9 +397,18 @@ export class CohortSectionDetailPageComponent {
   readonly expandedSubsections = signal<ReadonlySet<string>>(new Set());
 
   constructor() {
+    const route = inject(ActivatedRoute);
+    const title = inject(Title);
+    effect(() => {
+      title.setTitle(this.pageTitle());
+    });
     inject(BreadcrumbService).bindPageCrumbs(() => {
       this.i18n.lang();
-      const cohortId = this.facade.cohort()?.id ?? this.section()?.courseCohortId;
+      const cohortId =
+        this.facade.cohort()?.id ??
+        this.section()?.courseCohortId ??
+        route.parent?.snapshot.paramMap.get('cohortId') ??
+        undefined;
       return [
         {
           label: this.i18n.t('courses.nav.general'),

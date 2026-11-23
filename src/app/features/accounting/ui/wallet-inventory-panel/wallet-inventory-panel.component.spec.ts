@@ -60,11 +60,17 @@ describe('WalletInventoryPanelComponent', () => {
   });
 
   it('shows the backpack rows with the equipped units, the free slots and the reserved count', () => {
-    const badges = Array.from(host.querySelectorAll('.compartment generic-badge')).map(b =>
-      b.textContent?.trim(),
+    const names = Array.from(host.querySelectorAll('.compartment .comp-name')).map(name =>
+      name.textContent?.trim(),
+    );
+    const marks = Array.from(host.querySelectorAll('.comp-title .scope-mark')).map(mark =>
+      Array.from(mark.classList).find(name => name.startsWith('tpi-scope-')),
     );
 
-    expect(badges).toEqual(['Prácticos', 'Teóricos', 'Todos los desafíos']);
+    // Named like the rows of the backpack: the scope marker and the name, no colour badge.
+    expect(names).toEqual(['Prácticos', 'Teóricos', 'Todos los desafíos']);
+    expect(marks).toEqual(['tpi-scope-practice', 'tpi-scope-theory', 'tpi-scope-general']);
+    expect(host.querySelector('.comp-label generic-badge')).toBeNull();
     // Angular Avanzado: 3 equipped units fill 3 of the 9 slots.
     expect(host.querySelectorAll('.compartment .tpi-slot.tpi-filled').length).toBe(3);
     expect(host.querySelectorAll('.compartment .tpi-slot:not(.tpi-filled)').length).toBe(6);

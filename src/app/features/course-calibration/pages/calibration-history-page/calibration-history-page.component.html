@@ -1,4 +1,8 @@
-<section class="page" aria-labelledby="calibration-history-title">
+<section
+  class="page"
+  aria-labelledby="calibration-history-title"
+  [attr.aria-busy]="history.isLoading()"
+>
   <span class="tpi-sr-only" role="status">
     @if (firstLoad()) {
       {{ 'courses.calibration.loading' | t }}

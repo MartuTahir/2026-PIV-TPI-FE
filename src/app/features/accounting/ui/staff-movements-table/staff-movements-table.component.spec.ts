@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { FakeResizeObserver } from '../../../../core/testing/fake-resize-observer';
 import { toStaffMovements, type BackendStaffMovement } from '../../data-access/staff-economy';
 import {
   StaffMovementsTableComponent,
@@ -461,6 +463,116 @@ describe('StaffMovementsTableComponent', () => {
     expect(button?.getAttribute('aria-haspopup')).toBe('dialog');
     button?.click();
     expect(picked.map(row => row.studentId)).toEqual(['s1']);
+  });
+
+  describe('by the width of the table', () => {
+    /** The kit table makes observers of its own: keep them all, to find the one of the host. */
+    const observers: FakeResizeObserver[] = [];
+
+    class TrackedResizeObserver extends FakeResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        super(callback);
+        observers.push(this);
+      }
+    }
+
+    beforeEach(() => {
+      observers.length = 0;
+      vi.stubGlobal('ResizeObserver', TrackedResizeObserver);
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    async function resize(host: HTMLElement, width: number): Promise<void> {
+      Object.defineProperty(host, 'clientWidth', { configurable: true, value: width });
+      for (const observer of observers.filter(o => o.observed.includes(host))) observer.report();
+      await fixture.whenStable();
+    }
+
+    const headers = (host: HTMLElement): string[] =>
+      Array.from(host.querySelectorAll('thead th')).map(th => th.textContent?.trim() ?? '');
+
+    it('splits the date in two lines, the day over the time', async () => {
+      const host = await render(rows([coins('c1', {})]));
+      expect(host.querySelector('.date .time')?.textContent?.trim()).toBe('18:47');
+    });
+
+    it('shows every column while there is room', async () => {
+      const host = await render(rows([coins('c1', {})]));
+      await resize(host, 1200);
+      expect(headers(host)).toContain('accounting.staffEconomy.col.in');
+      expect(headers(host)).toContain('accounting.staffEconomy.col.out');
+      expect(moreButtons(host)[0].querySelector('.tpi-sr-only')).toBeNull();
+    });
+
+    it('keeps "Entrada" and "Salida" apart beside the cards of a desktop, the chevron alone', async () => {
+      const host = await render(rows([coins('c1', {})]));
+      // About what the table gets in a 1400px window, beside the column of the cards.
+      await resize(host, 850);
+      expect(headers(host)).toContain('accounting.staffEconomy.col.in');
+      expect(headers(host)).toContain('accounting.staffEconomy.col.out');
+      expect(headers(host)).not.toContain('accounting.staffEconomy.col.amount');
+      // The button still says what it does, to a screen reader.
+      expect(moreButtons(host)[0].querySelector('.tpi-sr-only')?.textContent).toContain(
+        'accounting.movements.more',
+      );
+    });
+
+    it('drops the avatar with the same width the columns follow', async () => {
+      const host = await render(rows([coins('c1', {})]));
+      await resize(host, 900);
+      expect(host.classList.contains('no-avatar')).toBe(false);
+      await resize(host, 750);
+      expect(host.classList.contains('no-avatar')).toBe(true);
+      expect(host.classList.contains('narrow')).toBe(false);
+    });
+
+    it('in the list of one student styles the layout its columns use, not the width of the box', async () => {
+      const host = await render(rows([coins('c1', {})]));
+      fixture.componentRef.setInput('showStudent', false);
+      // 450px of box is a phone for the page, but without the student column it holds the tablet
+      // layout: the stylesheet must not give the title the width of a phone.
+      await resize(host, 450);
+      expect(headers(host)).toContain('accounting.staffEconomy.col.amount');
+      expect(headers(host)).toContain('accounting.staffEconomy.col.date');
+      expect(host.classList.contains('narrow')).toBe(false);
+      await resize(host, 300);
+      expect(host.classList.contains('narrow')).toBe(true);
+    });
+
+    it('on a tablet joins what came in and what went out in one column', async () => {
+      const host = await render(rows([coins('c1', {}), coins('c2', { amount: -40 })]));
+      await resize(host, 600);
+      expect(headers(host)).toContain('accounting.staffEconomy.col.amount');
+      expect(headers(host)).not.toContain('accounting.staffEconomy.col.in');
+      expect(headers(host)).toContain('accounting.staffEconomy.col.date');
+      expect(headers(host)).toContain('accounting.staffEconomy.col.movement');
+      const text = host.querySelector('tbody')?.textContent ?? '';
+      expect(text).toContain('+150');
+      expect(text).toContain('−40');
+    });
+
+    it('on a phone puts the day under the student and keeps the movement column', async () => {
+      const host = await render(rows([coins('c1', {})]));
+      await resize(host, 360);
+      expect(headers(host)).toEqual([
+        'accounting.staffEconomy.col.student',
+        'accounting.staffEconomy.col.movement',
+        'accounting.staffEconomy.col.amount',
+        '',
+      ]);
+      const summary = host.querySelector('.summary');
+      expect(summary?.querySelector('.summary-head')?.textContent?.trim()).toBe('Pérez, J.');
+      expect(summary?.querySelector('.summary-date')?.textContent?.trim()).toBe('08/10/2026');
+      expect(host.querySelector('.movement generic-badge')).not.toBeNull();
+      expect(host.querySelector('.movement .title')?.textContent).toContain('Desafío resuelto');
+
+      await open(host, 0);
+      const detail = host.querySelector('[id="movement-coins-c1"]')?.textContent ?? '';
+      expect(detail).toContain('Desafío resuelto');
+      expect(detail).toContain('08/10/2026 18:47');
+      expect(detail).toContain('1.180');
+    });
   });
 
   it('leaves the student out of a list of one student, with its own ids', async () => {

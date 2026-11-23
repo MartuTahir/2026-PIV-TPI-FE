@@ -98,8 +98,9 @@ describe('VpcrTeacherSubmissionComponent', () => {
 
   it('formats FILE and PR_MESSAGE locations', () => {
     const comments = component.submission()?.comments ?? [];
-    expect(component.location(comments[0])).toBe('src/Main.java:2-4 [NEW]');
-    expect(component.location(comments[1])).toContain('vpcr.prPartBranch');
+    expect(component.commentLocation(comments[0])).toContain('src/Main.java');
+    expect(component.commentLocation(comments[0])).toContain('vpcr.commentRange');
+    expect(component.commentLocation(comments[1])).toContain('vpcr.prPartBranch');
   });
 
   it('renders the automatic grade', () => {
@@ -108,9 +109,7 @@ describe('VpcrTeacherSubmissionComponent', () => {
     expect(text).toContain('50/100');
   });
 
-  it('labels decisions and severity tones', () => {
+  it('labels the decision it was sent with', () => {
     expect(component.decisionLabel('REQUEST_CHANGES')).toBe('vpcr.decisionRequestChanges');
-    expect(component.severityTone('BLOCKER')).toBe('danger');
-    expect(component.severityTone('MAJOR')).toBe('gold');
   });
 });

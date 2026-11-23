@@ -24,6 +24,7 @@ import {
   tap,
   throwError,
   toArray,
+  type Subscriber,
 } from 'rxjs';
 
 import { errorStatus, userErrorMessage } from '../../../../core/http/user-error-message';
@@ -41,7 +42,9 @@ import { CourseHtmlPageService } from '../../../courses/data-access/course-html-
 import { htmlPageDocument, sanitizeHtmlPage } from '../../../courses/data-access/html-page';
 import { interactiveHtmlDocument } from '../../../courses/data-access/interactive-html';
 import {
+  type EditableActivity,
   type NewActivity,
+  type RuleGroup,
   type Section,
   isEditableActivity,
 } from '../../data-access/roadmap/roadmap.models';
@@ -143,6 +146,8 @@ export class ResourceWizardHostComponent implements OnInit {
   readonly unitRows = input<readonly WizardPanelRow[]>([]);
   /** Edit mode: the resource to change, with its node. Null builds new resources instead. */
   readonly edit = input<ResourceEditTarget | null>(null);
+  /** Shown inside a page, under the shell, and not as a layer over the whole window. */
+  readonly onPage = input(false);
 
   /** Every resource was added (or the edit saved): the parent reloads its list and closes the wizard. */
   readonly finished = output<void>();
@@ -153,7 +158,8 @@ export class ResourceWizardHostComponent implements OnInit {
   /** Edit mode: the teacher asks to delete the resource; the parent confirms and removes it. */
   readonly deleteRequested = output<void>();
 
-  private readonly wizard = viewChild(ResourceWizardComponent);
+  /** The wizard inside: a page draws its steps beside its own title. */
+  readonly wizard = viewChild(ResourceWizardComponent);
 
   /** Edit mode: the draft the wizard opens with, once the text of a text resource is read. */
   protected readonly editSeed = signal<ResourceEditSeed | null>(null);
@@ -246,6 +252,21 @@ export class ResourceWizardHostComponent implements OnInit {
     const sectionId = this.courseSectionId() || undefined;
     const total = items.length;
     let created = 0;
+    // A name another resource of the unit already uses is refused before anything is published.
+    const duplicate = items.find(
+      (item, index) =>
+        items.findIndex(
+          other => other.draft.title.trim().toLowerCase() === item.draft.title.trim().toLowerCase(),
+        ) !== index || this.duplicateNameOf(unit, item),
+    );
+    if (duplicate) {
+      this.busy.set(false);
+      this.wizard()?.showServerError(duplicate.id, {
+        field: 'title',
+        message: this.i18n.t('resourceWizard.errors.duplicateName'),
+      });
+      return;
+    }
     // A resource taken out of the batch after a failed try no longer needs what it published.
     const submitted = new Set(items.map(item => item.id));
     const removed = [...this.published.keys()].filter(id => !submitted.has(id));
@@ -257,7 +278,15 @@ export class ResourceWizardHostComponent implements OnInit {
           this.addItem(unit.id, cohortId, sectionId, item).pipe(
             tap(() => {
               created++;
+              const contentId = item.file?.contentId ?? this.published.get(item.id)?.contentId;
               this.published.delete(item.id);
+              if (contentId) {
+                this.heldRowKeys.update(keys => {
+                  const next = new Set(keys);
+                  next.delete(resourceRowKey(contentId));
+                  return next;
+                });
+              }
               this.wizard()?.forget([item.id]);
             }),
             map((): ItemResult => ({ item, failed: false, error: undefined })),
@@ -616,15 +645,24 @@ export class ResourceWizardHostComponent implements OnInit {
   /** Close: with something written, the teacher confirms first. */
   protected requestClose(): void {
     if (this.busy()) return;
-    if (this.wizard()?.hasWritten() || this.published.size > 0) {
+    if (this.hasUnsavedWork()) {
       this.leaveConfirmation.set(true);
       return;
     }
     this.closed.emit();
   }
 
-  protected confirmLeave(): void {
-    this.leaveConfirmation.set(false);
+  /** Whether leaving would lose something: what was written, or content already published. */
+  hasUnsavedWork(): boolean {
+    return !!this.wizard()?.hasWritten() || this.published.size > 0;
+  }
+
+  /**
+   * Removes what the wizard already put in Courses and will not use (uploaded files, content whose
+   * node failed), and ends when all of it is gone. The list is read again if it was showing them.
+   * @returns an observable that ends when the content is removed
+   */
+  discardWork(): Observable<void> {
     const removals: Observable<void>[] = [];
     this.leavingRemovals = removals;
     this.wizard()?.discardUploads();
@@ -633,12 +671,18 @@ export class ResourceWizardHostComponent implements OnInit {
     const listShowsThem = this.heldRowKeys().size > 0;
     this.busy.set(true);
     // The list is read after the removals: read before, it would still show what was discarded.
-    forkJoin(removals)
-      .pipe(finalize(() => this.busy.set(false)))
-      .subscribe(() => {
+    return forkJoin(removals).pipe(
+      tap(() => {
         if (listShowsThem) this.progressed.emit();
-        this.closed.emit();
-      });
+      }),
+      map(() => undefined),
+      finalize(() => this.busy.set(false)),
+    );
+  }
+
+  protected confirmLeave(): void {
+    this.leaveConfirmation.set(false);
+    this.discardWork().subscribe(() => this.closed.emit());
   }
 
   /** One resource: its content (uploaded, or published now), then its node. */
@@ -771,32 +815,126 @@ export class ResourceWizardHostComponent implements OnInit {
         subscriber.error(new Error('unit missing'));
         return;
       }
+      // A retry whose create reached the roadmap finds its node: it is updated, never created twice.
+      const reused = this.reusableNodeOf(unit, submission, published);
       // «Seguir el orden» requires the last resource of the unit at this moment: the one just added.
-      const rule = requirementRuleOf(submission.requirement, previousPrerequisiteOf(unit));
-      const node = readingNodeFor({
+      const previous = previousPrerequisiteOf(unit);
+      const rule = requirementRuleOf(
+        submission.requirement,
+        previous && previous.id !== reused?.id ? previous : undefined,
+      );
+      const desired = readingNodeFor({
         title: submission.draft.title.trim(),
         description: submission.draft.description,
         contentId: published.contentId,
         resourceUrl: published.resourceUrl,
         window: availabilityWindow(submission.availability),
       });
-      this.store.addActivityAt(
-        unitId,
-        node,
-        '__end',
-        created => {
-          if (!created) {
-            subscriber.error(new Error('node not created'));
-            return;
-          }
-          subscriber.next();
-          subscriber.complete();
-        },
-        error => subscriber.error(error),
-        rule,
-        { silent: true, awaitReload: true },
-      );
+      if (reused) {
+        this.patchNode(unitId, reused, desired, rule, subscriber);
+        return;
+      }
+      this.createNode(unitId, desired, rule, subscriber);
     });
+  }
+
+  /** Creates the node of a resource (the normal path) when the unit does not have it yet. */
+  private createNode(
+    unitId: string,
+    node: NewActivity,
+    rule: ReturnType<typeof requirementRuleOf>,
+    subscriber: Subscriber<void>,
+  ): void {
+    this.store.addActivityAt(
+      unitId,
+      node,
+      '__end',
+      created => {
+        if (!created) {
+          subscriber.error(new Error('node not created'));
+          return;
+        }
+        subscriber.next();
+        subscriber.complete();
+      },
+      error => subscriber.error(error),
+      rule,
+      { silent: true, awaitReload: true },
+    );
+  }
+
+  /** The node of a resource that a previous try already created: its own window and rule are updated. */
+  private patchNode(
+    unitId: string,
+    node: EditableActivity,
+    desired: NewActivity,
+    rule: ReturnType<typeof requirementRuleOf>,
+    subscriber: Subscriber<void>,
+  ): void {
+    const ids = requirementIds(rule);
+    const dto: NewActivity = {
+      ...editedNodeWith(node, { name: desired.name, isMandatory: true }),
+      contentId: desired.contentId,
+      ...(desired.resourceUrl ? { resourceUrl: desired.resourceUrl } : {}),
+      ...(desired.availableFrom ? { availableFrom: desired.availableFrom } : {}),
+      ...(desired.availableUntil ? { availableUntil: desired.availableUntil } : {}),
+      replaceBoundaries: true,
+    };
+    this.store.saveNodeEdit(
+      unitId,
+      node,
+      dto,
+      { ruleIds: ids, ruleMode: 'AND' },
+      () => {
+        subscriber.next();
+        subscriber.complete();
+      },
+      error => subscriber.error(error),
+      { inlineError: true },
+    );
+  }
+
+  /** The node this resource already created: same name and same content or address of the unit. */
+  private reusableNodeOf(
+    unit: Section,
+    submission: BatchItemSubmission,
+    published: PublishedResource,
+  ): EditableActivity | undefined {
+    const name = submission.draft.title.trim().toLowerCase();
+    // Only a node of a content this wizard published: the same name and address on a node that
+    // was already there is somebody else's, and patching it would orphan its own content.
+    const own = new Set([...this.ownContentIdsOf(submission), published.contentId]);
+    return unit.activities
+      .filter(isEditableActivity)
+      .find(
+        node =>
+          node.name.trim().toLowerCase() === name && !!node.contentId && own.has(node.contentId),
+      );
+  }
+
+  /**
+   * Whether another node of the unit (a resource or a challenge: the roadmap refuses a repeated name) already
+   * uses the title the submission would create. The
+   * resource the wizard published for a failed try is not a duplicate: its node is the one the
+   * retry reuses.
+   */
+  private duplicateNameOf(unit: Section, submission: BatchItemSubmission): boolean {
+    const title = submission.draft.title.trim().toLowerCase();
+    const ownContentIds = this.ownContentIdsOf(submission);
+    return unit.activities.filter(isEditableActivity).some(node => {
+      if (node.name.trim().toLowerCase() !== title) return false;
+      // A node of the same name is a duplicate unless it reads a content this wizard published.
+      return !(node.contentId && ownContentIds.has(node.contentId));
+    });
+  }
+
+  /** Contents this wizard published (or uploaded) for the submission, kept across a retry. */
+  private ownContentIdsOf(submission: BatchItemSubmission): ReadonlySet<string> {
+    const ids = new Set<string>();
+    if (submission.file) ids.add(submission.file.contentId);
+    const cached = this.published.get(submission.id);
+    if (cached) ids.add(cached.contentId);
+    return ids;
   }
 
   /** Deletes the content these tries published and will not use, and ends when all of it is done. */
@@ -853,4 +991,11 @@ function fieldNamesOf(cause: unknown): string[] {
     const field = (item as { field?: unknown }).field;
     return typeof field === 'string' ? [field] : [];
   });
+}
+
+/** The ids of a flat rule, for the changes of a node this wizard updates instead of creating. */
+function requirementIds(rule: RuleGroup | undefined): string[] {
+  return rule
+    ? rule.operands.flatMap(operand => ('elementId' in operand ? [operand.elementId] : []))
+    : [];
 }

@@ -154,6 +154,18 @@ export class SectionsService {
   }
 
   /**
+   * Reads one section as Courses holds it, without the declarative resource of the screens. A
+   * one-off read: its failure is the caller's to show.
+   *
+   * @param courseSectionId Identifier of the section.
+   */
+  readSection(courseSectionId: string): Observable<SectionResponse> {
+    return this.httpService.get<SectionResponse>(`/course/course-sections/${courseSectionId}`, {
+      context: screenHandledErrors(),
+    });
+  }
+
+  /**
    * Updates an existing section (title, description, visibility).
    *
    * @param courseSectionId Identifier of the section to update.

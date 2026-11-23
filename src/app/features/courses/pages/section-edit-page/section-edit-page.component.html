@@ -54,6 +54,7 @@
     <generic-card class="cn-card" padding="md">
       <app-section-editor-drawer
         presentation="inline"
+        [initialTab]="initialTab()"
         [section]="current"
         [subsections]="subsections()"
         [roadmapGroupIds]="roadmapGroupIds()"

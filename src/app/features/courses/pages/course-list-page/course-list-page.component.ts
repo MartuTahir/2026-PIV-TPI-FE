@@ -246,13 +246,6 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
       />
     } @else {
       <section class="course-page">
-        @if (showBackToHome()) {
-          <div class="back-to-home">
-            <a genericButton variant="secondary" size="sm" [routerLink]="backofficeHomeLink()">
-              {{ 'admin.backoffice.nav.backToHome' | t }}
-            </a>
-          </div>
-        }
         <header class="page-header" [class.page-header-admin]="showBackToHome()">
           <div class="page-titles">
             <h1>
@@ -355,6 +348,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
                   [currentUser]="currentUser()"
                   [view]="view()"
                   [canClone]="canCreateCohort()"
+                  [canCloneAnyCohort]="canCloneAnyCohort()"
                   (viewCohort)="onViewCohort($event)"
                   (cloneCohort)="openCreateCohortModal($event)"
                   (openRoadmap)="onOpenRoadmap($event)"
@@ -930,7 +924,18 @@ export class CourseListPageComponent implements LeaveConfirmable {
    */
   readonly canCreateSubject = computed(() => this.permissions.can('createSubject'));
   readonly canManageSubjects = this.canCreateSubject;
-  readonly canCreateCohort = computed(() => !this.isAdmin());
+  readonly canCreateCohort = computed(() => this.permissions.can('createCourseCohort'));
+  /**
+   * Courses lets an unassigned ADMIN write, and so clone, a course when it holds one of the
+   * cohort scopes. Everyone else clones only the courses their assignment lets them write.
+   */
+  readonly canCloneAnyCohort = computed(
+    () =>
+      this.isAdmin() &&
+      (this.permissions.can('manageAnyCohort') ||
+        this.permissions.can('writeAnyCohortContent') ||
+        this.permissions.can('changeAnyCohortLifecycle')),
+  );
   /**
    * Professors may also create a subject, but only from inside the cohort form; the page header
    * action stays for managers. The backend has the last word on the permission.

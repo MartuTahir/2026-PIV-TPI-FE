@@ -70,6 +70,7 @@ const rankingRow: RankingRow = {
   fileNumber: '12345',
   avatar: {} as RankingRow['avatar'],
   xpTotal: 120,
+  levelProgressPct: null,
   nodeLevel: 2,
   percentile: 90,
   zone: 'p90',

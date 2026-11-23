@@ -5,19 +5,6 @@
         <h2>{{ greeting() }}</h2>
         <p class="lede" role="status">{{ lede() }}</p>
       </div>
-      <div class="controls">
-        <!-- A select you can type in: the list of courses grows with the platform. -->
-        <app-course-picker
-          class="course"
-          [label]="'admin.backoffice.home.course.label' | t"
-          [allLabel]="'admin.courseCatalog.allCourses' | t"
-          [allowAll]="canReadPlatformOverview()"
-          [value]="selectedCourse() ?? ''"
-          [extraIds]="seenCourseIds()"
-          (valueChange)="selectCourse($event)"
-        />
-        <!-- The overview reads itself again on its own, silently: no refresh button, no message. -->
-      </div>
     </header>
 
     <!-- A failed reload keeps the last data on screen; this says it is not the latest. -->

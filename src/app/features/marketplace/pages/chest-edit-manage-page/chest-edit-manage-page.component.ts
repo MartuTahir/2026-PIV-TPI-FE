@@ -19,6 +19,7 @@ import { CourseMarketContextService } from '../../data-access/course-market-cont
 import { ChestManageService } from '../../data-access/chest-manage.service';
 import { ChestEditorSession } from '../../data-access/chest-editor-session';
 import { ChestResponse } from '../../data-access/chest.models';
+import { currentOfferIcons } from '../../data-access/current-offer-icons';
 import { FormLeave } from '../../data-access/form-leave';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 import { chestErrorMessage, isMarketForbidden } from '../../data-access/market-api-error';
@@ -99,6 +100,9 @@ export class ChestEditManagePageComponent implements LeaveConfirmable {
    * already saved come with the chest (DEC-032), so the editor does not wait for these.
    */
   readonly prizePicker = offerPicker(() => this.courseId(), 'CHEST_PRIZE', CHEST_PRIZE_PAGE_SIZE);
+
+  /** The icon each course offer shows today, so the saved prizes read as the shop shows them. */
+  readonly offerIcons = currentOfferIcons(() => this.courseId());
 
   /** Where the prize picker sends the professor when no offer can be a prize. */
   readonly createOfferLink = computed(() => this.link(this.courseId(), 'publish'));

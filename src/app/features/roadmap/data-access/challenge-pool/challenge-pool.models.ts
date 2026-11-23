@@ -16,6 +16,8 @@ export interface ChallengePoolItem {
   title: string;
   difficulty: Difficulty;
   authorId: string;
+  /** Cohort the challenge belongs to, when the backend says so. */
+  courseCohortId?: string;
 }
 
 /**

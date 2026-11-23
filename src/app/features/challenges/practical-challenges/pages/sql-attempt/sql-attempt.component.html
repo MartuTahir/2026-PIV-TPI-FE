@@ -372,6 +372,14 @@
         }
         @if (result(); as graded) {
           <app-sql-verdict-panel [items]="graded.items" [quality]="graded.quality" />
+          <!-- Once graded, the way on is the summary (its item recap first), as a theoretical attempt. -->
+          @if (summaryLink(); as link) {
+            <div class="summary-action">
+              <a genericButton variant="primary" [routerLink]="link">
+                {{ 'theoretical.attempt.result.viewSummary' | t }}
+              </a>
+            </div>
+          }
         }
       </div>
     </div>

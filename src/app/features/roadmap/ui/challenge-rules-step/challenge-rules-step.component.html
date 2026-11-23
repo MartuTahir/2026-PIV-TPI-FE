@@ -111,6 +111,7 @@
       chevron="start"
       [title]="'challengeNodeCreate.rulesStep.attemptsTitle' | t"
       [summary]="attemptsSummary()"
+      [(open)]="attemptsOpen"
     >
       <div class="row row-attempts">
         @if (showLives()) {
@@ -135,6 +136,8 @@
             [label]="'challengeCreate.rules.timeLimitLabel' | t"
             [options]="timeOptions()"
             [value]="timeValue()"
+            [required]="timeLimitRequired()"
+            [error]="timeLimitError()"
             [disabled]="controlsDisabled()"
             (valueChange)="setTime($event)"
           />

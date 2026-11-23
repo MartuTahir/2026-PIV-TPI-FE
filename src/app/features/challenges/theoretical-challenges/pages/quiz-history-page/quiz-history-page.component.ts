@@ -19,11 +19,15 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
-import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import {
+  BreadcrumbService,
+  PageCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { AppDateTimePipe } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { readChallengeAuthoringContext } from '../../../utils/challenge-authoring-context.util';
 import { CohortParticipant } from '../../../../courses/data-access/cohort-participant.models';
@@ -218,7 +222,7 @@ export class QuizHistoryPageComponent implements OnInit {
   private readonly fromSteps =
     this.entryContext.returnTo === 'content' && !!this.entryContext.returnUrl;
   protected readonly backLabelKey = this.fromSteps
-    ? 'myQuiz.edit.backToChallenge'
+    ? 'challengeNodeCreate.editTitle'
     : QUIZ_RETURNS.editor.labelKey;
   /** Where the history goes back to: the link above the title and the crumb share it. */
   protected readonly backUrl = computed(() =>
@@ -233,11 +237,23 @@ export class QuizHistoryPageComponent implements OnInit {
   readonly error = signal<string | null>(null);
 
   constructor() {
-    // The way back is the editor the professor came from, with the course and the way out it had, not
-    // the theory area, which has no screen of its own.
+    // Place-based trail: Mis cursos > <Course> > Editar desafío / Mi cuestionario.
     inject(BreadcrumbService).bindParentCrumb(() => {
       this.i18n.lang();
-      return { label: this.i18n.t(this.backLabelKey), path: this.backUrl() };
+      const courseId = this.courseCohortId();
+      const cohort = this.context.cohort();
+      const crumbs: PageCrumb[] = [];
+      if (courseId) {
+        crumbs.push({ label: this.i18n.t('navbar.items.courses'), path: '/courses' });
+        if (cohort?.id === courseId) {
+          crumbs.push({
+            label: cohortDisplayName(cohort),
+            path: `/courses/${encodeURIComponent(courseId)}/general`,
+          });
+        }
+      }
+      crumbs.push({ label: this.i18n.t(this.backLabelKey), path: this.backUrl() });
+      return crumbs;
     });
   }
 

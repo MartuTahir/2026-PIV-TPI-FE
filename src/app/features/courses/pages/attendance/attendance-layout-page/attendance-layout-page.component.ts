@@ -192,7 +192,7 @@ export class AttendanceLayoutPageComponent {
   /** Cohort bound from the route; the facade covers a router that does not inherit params. */
   readonly cohortId = input<string>();
 
-  protected readonly canWrite = this.facade.canWrite;
+  protected readonly canWrite = this.facade.canWriteAttendance;
   protected readonly isArchived = this.facade.isArchived;
   /** Help of the attendance percentage, beside the title every attendance tab shares. */
   protected readonly help = COURSES_HELP_TOPICS;

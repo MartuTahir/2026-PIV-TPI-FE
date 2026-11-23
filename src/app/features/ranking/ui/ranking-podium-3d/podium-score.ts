@@ -2,8 +2,9 @@ import type { PodiumPresentationFrame } from './podium-scene/presentation';
 
 /** The file is already cut to the stretch the presentation plays. */
 const SOUNDTRACK_START_SECONDS = 0;
+const SOUNDTRACK_MAX_VOLUME = 0.2;
 
-/** Soundtrack of the presentation. Loaded only on a gesture; continuous across podium shots. */
+/** Soundtrack loaded when a presentation starts and shared across its shots. */
 export class PodiumScore {
   private audio: HTMLAudioElement | null = null;
   private active = false;
@@ -13,8 +14,15 @@ export class PodiumScore {
   private visibilityRevision = 0;
   private fadeEnd: number | null = null;
 
+  constructor(private readonly musicVolume: () => number = (): number => 1) {}
+
+  private get volume(): number {
+    return Math.min(SOUNDTRACK_MAX_VOLUME, this.musicVolume());
+  }
+
   /** Undefined means the request was superseded and must not change the caller's state. */
   async enable(): Promise<boolean | undefined> {
+    if (this.volume === 0) return false;
     const revision = ++this.revision;
     const visibilityRevision = this.visibilityRevision;
     try {
@@ -24,7 +32,7 @@ export class PodiumScore {
         this.audio.addEventListener('timeupdate', this.updateVolume);
       }
       if (!this.active) this.audio.currentTime = SOUNDTRACK_START_SECONDS;
-      this.audio.volume = 0.55;
+      this.audio.volume = this.volume;
       this.active = true;
       if (!this.hidden) await this.audio.play();
     } catch {
@@ -43,7 +51,7 @@ export class PodiumScore {
     if (!this.active) {
       this.active = true;
       this.audio.currentTime = SOUNDTRACK_START_SECONDS;
-      this.audio.volume = 0.55;
+      this.audio.volume = this.volume;
       if (!this.hidden) this.playInBackground(this.audio);
     }
     // Do not restart the song when the camera switches to the next student.
@@ -88,8 +96,11 @@ export class PodiumScore {
   }
 
   private readonly updateVolume = (): void => {
-    if (!this.audio || this.fadeEnd === null) return;
-    this.audio.volume =
-      0.55 * Math.max(0, Math.min(1, (this.fadeEnd - this.audio.currentTime) / 4));
+    if (!this.audio) return;
+    const fade =
+      this.fadeEnd === null
+        ? 1
+        : Math.max(0, Math.min(1, (this.fadeEnd - this.audio.currentTime) / 4));
+    this.audio.volume = this.volume * fade;
   };
 }

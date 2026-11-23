@@ -172,7 +172,7 @@ describe('CohortInvitationsPageComponent', () => {
           provide: CohortContextFacade,
           useValue: {
             cohort: signal(courseBaseName ? { id: 'cohort-1', courseBaseName } : null),
-            canWrite: signal(canWrite),
+            canInviteProfessors: signal(canWrite),
           },
         },
         {

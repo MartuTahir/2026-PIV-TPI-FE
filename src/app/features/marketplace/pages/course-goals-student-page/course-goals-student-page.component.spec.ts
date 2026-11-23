@@ -185,19 +185,28 @@ describe('CourseGoalsStudentPageComponent', () => {
     loading.set(true);
     hasValue.set(false);
     value.set(undefined);
-    fixture.detectChanges();
-    expect(native().querySelector('generic-skeleton')).not.toBeNull();
-    expect(native().textContent).toContain('Cargando las metas...');
+    const fresh = TestBed.createComponent(CourseGoalsStudentPageComponent);
+    fresh.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
+    fresh.detectChanges();
+    const el = fresh.nativeElement as HTMLElement;
+    expect(el.querySelector('generic-skeleton')).not.toBeNull();
+    expect(el.querySelector('.results[tabindex="-1"]')?.getAttribute('aria-busy')).toBe('true');
+    expect(el.textContent).toContain('Cargando las metas...');
   });
 
   it('shows the error as an error state with a retry button inside it', () => {
+    hasValue.set(false);
+    value.set(undefined);
     error.set(new Error('boom'));
-    fixture.detectChanges();
+    const fresh = TestBed.createComponent(CourseGoalsStudentPageComponent);
+    fresh.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
+    fresh.detectChanges();
 
-    const state = native().querySelector('app-error-state');
+    const el = fresh.nativeElement as HTMLElement;
+    const state = el.querySelector('app-error-state');
     expect(state?.querySelector('[role="alert"]')).not.toBeNull();
-    expect(native().textContent).toContain('No pudimos cargar las metas');
-    expect(native().querySelector('generic-callout')).toBeNull();
+    expect(el.textContent).toContain('No pudimos cargar las metas');
+    expect(el.querySelector('generic-callout')).toBeNull();
     Array.from(state?.querySelectorAll<HTMLButtonElement>('button') ?? [])
       .find(button => button.textContent?.includes('Reintentar'))
       ?.click();
@@ -382,6 +391,62 @@ describe('CourseGoalsStudentPageComponent', () => {
       page.detectChanges();
       vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
       expect(reload.mock.calls.length).toBeGreaterThan(callsAfterFirstTick);
+    });
+
+    it('keeps aria-busy false and fitContent stable during background reloads', () => {
+      vi.useFakeTimers();
+      const page = pollingPage();
+      const el = page.nativeElement as HTMLElement;
+      const fitBefore = page.componentInstance.fitContent();
+      expect(el.querySelector('.results[tabindex="-1"]')?.getAttribute('aria-busy')).toBe('false');
+
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      loading.set(true);
+      page.detectChanges();
+
+      expect(el.querySelector('.results[tabindex="-1"]')?.getAttribute('aria-busy')).toBe('false');
+      expect(page.componentInstance.fitContent()).toBe(fitBefore);
+      expect(el.querySelector('generic-skeleton')).toBeNull();
+    });
+
+    it('keeps the last good goals without error or skeletons when a background tick fails and retries', () => {
+      vi.useFakeTimers();
+      const pageFixture = pollingPage();
+      const el = pageFixture.nativeElement as HTMLElement;
+      const fitBefore = pageFixture.componentInstance.fitContent();
+      expect(el.querySelectorAll('app-goal-student-card')).toHaveLength(3);
+
+      // Background tick fails with 500.
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      value.set(undefined);
+      hasValue.set(false);
+      error.set(new Error('500'));
+      pageFixture.detectChanges();
+
+      expect(el.querySelectorAll('app-goal-student-card')).toHaveLength(3);
+      expect(el.querySelector('app-error-state')).toBeNull();
+      expect(el.querySelector('.count')?.textContent?.trim()).toBe('3 metas');
+      expect(pageFixture.componentInstance.fitContent()).toBe(fitBefore);
+
+      // Next background tick starts loading from the errored state: still no skeletons or aria-busy.
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      error.set(undefined);
+      loading.set(true);
+      pageFixture.detectChanges();
+
+      expect(el.querySelectorAll('app-goal-student-card')).toHaveLength(3);
+      expect(el.querySelector('generic-skeleton')).toBeNull();
+      expect(el.querySelector('.results[tabindex="-1"]')?.getAttribute('aria-busy')).toBe('false');
+      expect(pageFixture.componentInstance.fitContent()).toBe(fitBefore);
+
+      // Recovery tick succeeds with updated goals.
+      value.set(page([goal(9, 'OPEN', 'Meta nueva')]));
+      hasValue.set(true);
+      loading.set(false);
+      pageFixture.detectChanges();
+
+      expect(el.querySelectorAll('app-goal-student-card')).toHaveLength(1);
+      expect(el.textContent).toContain('Meta nueva');
     });
   });
 });

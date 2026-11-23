@@ -63,10 +63,18 @@
           @let label = 'ranking.settings.' + option.key | t;
           @let zone = option.key === 'riskPct' ? 'P10' : 'P90';
           <div class="field-row">
-            <span>{{ zone }} · {{ label }}{{ option.key === 'maxLostLives' ? '' : ' (%)' }}</span>
+            <div>
+              <span>{{ zone }} · {{ label }}{{ option.key === 'maxLostLives' ? '' : ' (%)' }}</span>
+              @if (zone === 'P10') {
+                <p class="option-description" id="ranking-risk-scope">
+                  {{ 'ranking.settings.riskScope' | t }}
+                </p>
+              }
+            </div>
             <generic-input
               class="threshold-value"
               [ariaLabel]="zone + ' · ' + label"
+              [ariaDescribedBy]="zone === 'P10' ? 'ranking-risk-scope' : ''"
               type="number"
               [required]="true"
               [min]="0"
@@ -128,7 +136,7 @@
               </ng-template>
               <ng-template genericTableCell="position" let-row>
                 @if (!row['omitPosition']) {
-                  {{ row['position'] }}
+                  {{ row['displayPosition'] ?? row['position'] }}
                 }
               </ng-template>
               <ng-template genericTableCell="name" let-row>

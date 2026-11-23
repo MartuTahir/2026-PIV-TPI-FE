@@ -13,6 +13,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { AuctionBidHistoryItem, AuctionBidStatus } from '../../data-access/auction-manage.models';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
+import { parseMarketDateTime } from '../../data-access/offer-publication';
 
 const STATUS_KEYS: Record<AuctionBidStatus, string> = {
   WINNING: 'marketplace.professor.auctions.bids.status.WINNING',
@@ -118,7 +119,8 @@ export class AuctionBidsTableComponent {
         ? bid.displayName.trim()
         : this.i18n.t('marketplace.goals.manage.detail.unnamedStudent'),
       amount: `${formatCoinAmount(this.i18n, bid.amount)} ${this.i18n.t('marketplace.goals.manage.units.coins')}`,
-      placedAt: this.format.dateTime(bid.placedAt),
+      // The backend sends the time in UTC without an offset: read as local it lands 3 h late.
+      placedAt: this.format.dateTime(parseMarketDateTime(bid.placedAt)),
       // A status newer than this client still reads as text, never as a raw enum.
       status: this.i18n.t(
         STATUS_KEYS[bid.status] ?? 'marketplace.professor.auctions.bids.status.UNKNOWN',

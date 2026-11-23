@@ -5,6 +5,7 @@ import {
   economyWindow,
   joinStaffTransactions,
   matchingStudentIds,
+  MOVEMENT_FILTERS,
   periodDays,
   applyFilter,
   chipOf,
@@ -73,6 +74,34 @@ describe('toStaffMovements', () => {
       reason: null,
     });
     expect(row.chip.label).toBe('challenge');
+  });
+
+  it('reads the bonus of a challenge as an approved challenge linked to its attempt', () => {
+    const [row] = toStaffMovements([
+      coinsRow({ id: 'b1', movementType: 'CHALLENGE_BONUS_CREDIT', amount: 30 }),
+    ]);
+    expect(row).toMatchObject({
+      titleKey: 'accounting.movements.kinds.coins.CHALLENGE_BONUS_CREDIT',
+      amount: 30,
+      attemptId: 'attempt-1',
+      outcome: 'approved',
+      orderRef: null,
+    });
+    expect(row.chip.label).toBe('challenge');
+  });
+
+  it('keeps an attempt that is all bonus as an approved challenge in its own row', () => {
+    const bonus = coinsRow(
+      { id: 'b1', movementType: 'CHALLENGE_BONUS_CREDIT', amount: 30 },
+      'attempt:attempt-1',
+    );
+    const [row] = joinStaffTransactions(toStaffMovements([bonus]));
+    expect(row).toMatchObject({ attemptId: 'attempt-1', outcome: 'approved' });
+    expect(row.chip.label).toBe('challenge');
+  });
+
+  it('brings the bonus of a challenge with the "Desafíos" filter', () => {
+    expect(MOVEMENT_FILTERS.challenge.movement_type).toContain('CHALLENGE_BONUS_CREDIT');
   });
 
   it('shows the reason and the requester only in a reversal, and links both ends', () => {

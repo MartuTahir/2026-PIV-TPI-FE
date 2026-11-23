@@ -75,7 +75,7 @@ describe('ReviewSubmissionSummaryComponent', () => {
   it('renders the location of a FILE comment', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-    expect(text).toContain('src/Main.java:2-2 [OLD]');
+    expect(text).toContain('src/Main.java · línea 2');
   });
 
   it('emits back when the student returns to the course', () => {

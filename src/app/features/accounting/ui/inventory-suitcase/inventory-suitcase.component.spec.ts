@@ -191,25 +191,18 @@ describe('InventorySuitcaseComponent', () => {
   });
 
   describe('the dashed border of a free slot', () => {
-    it('is drawn on the read-only slots too, which are not buttons', () => {
-      // A backpack with nothing to equip draws its free slots as a div, so the pattern cannot ask for a button.
-      expect(css()).toContain('.drop .tpi-slot:not(.tpi-filled)::before');
-      expect(css()).not.toMatch(/ button\.tpi-slot::before \{/);
+    it('is the large slot of the kit, which draws its own dashed outline', () => {
+      const free = host.querySelectorAll('generic-item-slot .tpi-slot');
+
+      expect(free.length).toBeGreaterThan(0);
+      free.forEach(slot => expect(slot.classList.contains('tpi-size-lg')).toBe(true));
+      // A second dashed border drawn here would sit over the one of the kit.
+      expect(css()).not.toMatch(/\.tpi-slot[^{]*::before/);
     });
 
-    it('leaves the solid border of the chosen slot alone', () => {
-      // Same specificity as the rule of the chosen slot, and later: it would paint the border over.
-      expect(css()).toContain(
-        '.drop:not(.chosen) .tpi-slot:not(.tpi-filled) { border-color: transparent; }',
-      );
-    });
-
-    it('keeps its colour in forced colours, where a background is repainted', () => {
-      const forced = /@media \(forced-colors: active\) \{(.*?)\} \}/.exec(css())?.[1] ?? '';
-
-      expect(forced).toContain('forced-color-adjust: none');
-      expect(forced).toContain('CanvasText');
-      expect(forced).toContain('Highlight');
+    it('turns into a solid border on the chosen slot', () => {
+      expect(css()).toContain('.drop.chosen .tpi-slot .outline { display: none; }');
+      expect(css()).toContain('border-style: solid');
     });
   });
 });

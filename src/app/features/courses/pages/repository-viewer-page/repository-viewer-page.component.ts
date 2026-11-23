@@ -203,7 +203,7 @@ export class RepositoryViewerPageComponent {
   readonly file = input<string>();
 
   private readonly cohortId = computed(() => this.facade.cohort()?.id);
-  readonly canWrite = this.facade.canWrite;
+  readonly canWrite = this.facade.canWriteContentRepository;
 
   readonly contentsResource = this.contentService.listContents(
     () => this.cohortId(),

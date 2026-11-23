@@ -86,6 +86,7 @@ export class RelationInspectorComponent {
   protected onKeydown(event: KeyboardEvent): void {
     if (event.key !== 'Escape' || this.confirmingRemoval()) return;
     event.preventDefault();
+    event.stopPropagation();
     this.back.emit();
   }
 }

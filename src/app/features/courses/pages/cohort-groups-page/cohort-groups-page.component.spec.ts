@@ -28,7 +28,7 @@ describe('CohortGroupsPageComponent', () => {
   };
   let facadeMock: {
     cohort: ReturnType<typeof vi.fn>;
-    canWrite: ReturnType<typeof vi.fn>;
+    canManageGroups: ReturnType<typeof vi.fn>;
   };
   let roadmapsResource: {
     value: ReturnType<typeof signal<CourseRoadmap[]>>;
@@ -74,7 +74,7 @@ describe('CohortGroupsPageComponent', () => {
 
     facadeMock = {
       cohort: vi.fn().mockReturnValue({ id: 'cohort-1' }),
-      canWrite: vi.fn().mockReturnValue(true),
+      canManageGroups: vi.fn().mockReturnValue(true),
     };
     roadmapsResource = {
       value: signal<CourseRoadmap[]>([
@@ -567,7 +567,7 @@ describe('CohortGroupsPageComponent', () => {
     });
 
     it('does not change memberships without write access', () => {
-      facadeMock.canWrite.mockReturnValue(false);
+      facadeMock.canManageGroups.mockReturnValue(false);
       renderWithStudents([ada, grace]);
 
       component.removeParticipants(['enrollment-grace']);

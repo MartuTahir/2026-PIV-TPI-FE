@@ -407,6 +407,8 @@ describe('ContentNodeCreatePageComponent', () => {
         dirty?: boolean;
         canAdvance?: boolean;
         canSave?: boolean;
+        /** Publishing the resource of the tab fails. */
+        commitFails?: boolean;
         shared?: Record<string, unknown>;
       } = {},
     ): Fake & Record<string, unknown> {
@@ -414,6 +416,10 @@ describe('ContentNodeCreatePageComponent', () => {
       return {
         title,
         canSave: vi.fn(() => init.canSave ?? true),
+        commitError: signal('No pudimos publicar el recurso'),
+        commitPendingResource: vi.fn(() =>
+          init.commitFails ? throwError(() => new Error('publish')) : of(undefined),
+        ),
         save: vi.fn(),
         snapshot: (): Record<string, unknown> => ({
           title: title().trim(),
@@ -873,6 +879,38 @@ describe('ContentNodeCreatePageComponent', () => {
         expect(page.saving()).toBe(false);
         expect(navigateByUrl).not.toHaveBeenCalled();
         expect(page.createLabel()).toBe('Crear los 1 restantes');
+      });
+
+      it('publishes the resource of each tab right before its node, never ahead of it', () => {
+        const { page, fakes } = three();
+        const order: string[] = [];
+        fakes.forEach((fake, index) => {
+          (fake['commitPendingResource'] as ReturnType<typeof vi.fn>).mockImplementation(() => {
+            order.push('publish ' + (index + 1));
+            return of(undefined);
+          });
+        });
+
+        save(page);
+        order.push('node ' + pending.length);
+        pending[0]?.onOk({ id: 'n1' });
+        order.push('node ' + pending.length);
+
+        // The second tab is published only once the first node exists, and the third is not yet.
+        expect(order).toEqual(['publish 1', 'node 1', 'publish 2', 'node 2']);
+      });
+
+      it('stops at the tab whose resource could not be published and creates nothing for it', () => {
+        const { page } = three({ second: { commitFails: true } });
+
+        save(page);
+        pending[0]?.onOk({ id: 'n1' });
+
+        expect(pending.length).toBe(1);
+        expect(page.saving()).toBe(false);
+        expect(page.failure()).toMatchObject({ message: 'No pudimos publicar el recurso' });
+        expect(page.slots().map(slot => slot.state)).toEqual(['created', 'draft', 'draft']);
+        expect(navigateByUrl).not.toHaveBeenCalled();
       });
 
       it('ignores a second press while the nodes are being created', () => {

@@ -18,6 +18,7 @@ import {
   buildExpectedSteps,
   documentOfPayload,
 } from './course-import.mapper';
+import { composeTemplateFiles } from './course-import.template';
 import {
   CourseImportOrchestrator,
   RECOVERY_ARCHIVE_FAILED_CODE,
@@ -258,6 +259,13 @@ const ROADMAP = {
   },
 };
 
+/** The recovery reconcile summary as the roadmap answers it. */
+const RECONCILE = {
+  created: 1,
+  jobs: 0,
+  skipped: [{ sectionId: 'rs-u1', reason: 'no-published-challenge' }],
+};
+
 /** Id of the asynchronous sync job the roadmap answers with. */
 const SYNC_JOB_ID = 'job-1';
 
@@ -313,6 +321,9 @@ function happyRoute(request: HttpRequest<unknown>): Reply {
   }
   if (request.method === 'GET' && path === `/roadmap/courses/${COHORT_ID}`) {
     return ok(ROADMAP);
+  }
+  if (request.method === 'POST' && path === `/roadmap/courses/${COHORT_ID}/recovery/reconcile`) {
+    return ok(RECONCILE);
   }
   if (request.method === 'POST' && path === '/engine-challenge/challenges') {
     return ok({ id: body?.['title'] === 'Teorico' ? 'ch-d1' : 'ch-p1' });
@@ -474,6 +485,7 @@ describe('CourseImportOrchestrator', () => {
       'POST /engine-challenge/challenges/ch-p1/publication/freeze',
       'PATCH /engine-challenge/challenges/ch-p1/estado',
       `PUT ${stepPath('publish:p1')}`,
+      `POST /roadmap/courses/${COHORT_ID}/recovery/reconcile`,
       `POST ${PREFIX}/complete`,
     ]);
 
@@ -598,6 +610,7 @@ describe('CourseImportOrchestrator', () => {
       `POST /roadmap/courses/${COHORT_ID}/sections/sync [imp-${IMPORT_ID}-roadmap-sync]`,
       `GET /roadmap/courses/${COHORT_ID}/sections/sync/${SYNC_JOB_ID}`,
       `GET /roadmap/courses/${COHORT_ID}`,
+      `POST /roadmap/courses/${COHORT_ID}/recovery/reconcile`,
       `POST ${PREFIX}/complete`,
     ]);
     const last = lastOf(states);
@@ -1090,6 +1103,7 @@ describe('CourseImportOrchestrator', () => {
       `POST /roadmap/courses/${COHORT_ID}/sections/sync [imp-${IMPORT_ID}-roadmap-sync]`,
       `GET /roadmap/courses/${COHORT_ID}/sections/sync/${SYNC_JOB_ID}`,
       `GET /roadmap/courses/${COHORT_ID}`,
+      `POST /roadmap/courses/${COHORT_ID}/recovery/reconcile`,
       `POST ${PREFIX}/complete`,
     ]);
     const last = lastOf(resumed);
@@ -1127,6 +1141,51 @@ describe('CourseImportOrchestrator', () => {
     ]);
     expect(lastOf(states).phase).toBe('completed');
     expect(lastOf(states).cohortId).toBe(COHORT_ID);
+  });
+
+  it('stores the recovery reconcile summary in the run state', () => {
+    const states = collect(orchestrator.start(createRequestFor(EMPTY_DOC)));
+    serve();
+    expect(lastOf(states).recovery).toEqual({ ok: true, ...RECONCILE });
+  });
+
+  it('completes the import when the recovery reconcile fails, with a warning code', () => {
+    for (const reply of [refused(409, { code: 'course.archived' }), refused(503, {}), NETWORK]) {
+      const states = collect(orchestrator.start(createRequestFor(EMPTY_DOC)));
+      serve(request =>
+        request.method === 'POST' && pathOf(request).endsWith('/recovery/reconcile')
+          ? reply
+          : happyRoute(request),
+      );
+      const last = lastOf(states);
+      expect(last.phase).toBe('completed');
+      expect(last.recovery).toEqual({
+        ok: false,
+        warningCode: 'COURSE_IMPORT_RECOVERY_RECONCILE_FAILED',
+      });
+    }
+  });
+
+  it('runs the recovery reconcile again on every resume, once per run', () => {
+    const created = createRequestFor(EMPTY_DOC);
+    collect(orchestrator.start(created));
+    serve();
+    const first = log.filter(entry => entry.line.includes('/recovery/reconcile')).length;
+    const states = collect(orchestrator.resume(IMPORT_ID));
+    serve(request =>
+      request.method === 'GET' && pathOf(request) === PREFIX
+        ? ok(importResponse([], { payload: created.payload }))
+        : happyRoute(request),
+    );
+    expect(first).toBe(1);
+    expect(log.filter(entry => entry.line.includes('/recovery/reconcile'))).toHaveLength(2);
+    expect(lastOf(states).recovery?.ok).toBe(true);
+  });
+
+  it('does not reconcile recovery when nothing is published', () => {
+    const states = collect(orchestrator.start(createRequestFor(EMPTY_DOC), { publish: false }));
+    serve();
+    expect(lastOf(states).recovery).toBeUndefined();
   });
 
   it('keeps the course but reports incomplete, with the missing steps, when Courses refuses the completion', () => {
@@ -1696,6 +1755,7 @@ describe('CourseImportOrchestrator', () => {
         'POST /engine-challenge/challenges/ch-p1/publication/freeze',
         'PATCH /engine-challenge/challenges/ch-p1/estado',
         `PUT ${stepPath('publish:p1')}`,
+        `POST /roadmap/courses/${COHORT_ID}/recovery/reconcile`,
         `POST ${PREFIX}/complete`,
       ]);
       expect(lastOf(states).phase).toBe('completed');
@@ -1757,22 +1817,26 @@ describe('CourseImportOrchestrator', () => {
     /** What the template endpoints answer; every other endpoint is the happy route. */
     interface TemplateScenario {
       readonly read?: Reply;
+      /** The reads in order; a read past the list is `read`, or the base read. */
+      readonly reads?: readonly Reply[];
       readonly sync?: readonly Reply[];
       readonly status?: Reply;
     }
 
+    /** The template as the repository serves it before the sync. */
+    const READ_BASE: Reply = {
+      status: 200,
+      body: BASE_FILES,
+      headers: { 'X-Template-Main-Sha': 'a'.repeat(40) },
+    };
+
     function withTemplate(scenario: TemplateScenario = {}): Route {
       let syncs = 0;
+      let reads = 0;
       return request => {
         const path = pathOf(request);
         if (request.method === 'GET' && path === `${BASE}/template/files`) {
-          return (
-            scenario.read ?? {
-              status: 200,
-              body: BASE_FILES,
-              headers: { 'X-Template-Main-Sha': 'a'.repeat(40) },
-            }
-          );
+          return scenario.reads?.[reads++] ?? scenario.read ?? READ_BASE;
         }
         if (request.method === 'POST' && path === `${BASE}/template/sync`) {
           return scenario.sync?.[syncs++] ?? ok({});
@@ -1893,15 +1957,87 @@ describe('CourseImportOrchestrator', () => {
       expect(lastOf(states).phase).toBe('completed');
     });
 
-    it('sends the second attempt after a 409 with a new operation id', () => {
-      collect(orchestrator.start(createRequestFor(TEMPLATE_DOC)));
-      serve(withTemplate({ sync: [refused(409, { code: 'STALE_REFS' }), ok({})] }));
-
-      const ids = log
+    const syncIds = (): string[] =>
+      log
         .filter(entry => entry.line === `POST ${BASE}/template/sync`)
         .map(entry => (entry.body as { operationId: string }).operationId);
+
+    it('replays the same operation after a 409 that left the refs where they were', () => {
+      collect(orchestrator.start(createRequestFor(TEMPLATE_DOC)));
+      serve(withTemplate({ sync: [refused(409, { code: 'REPOSITORY_CONFLICT' }), ok({})] }));
+
+      const ids = syncIds();
       expect(ids).toHaveLength(2);
-      expect(ids[1]).not.toBe(ids[0]);
+      expect(ids[1]).toBe(ids[0]);
+    });
+
+    it('sends a new operation id only when the replay of the same operation is refused too', () => {
+      const states = collect(orchestrator.start(createRequestFor(TEMPLATE_DOC)));
+      serve(
+        withTemplate({
+          sync: [
+            refused(409, { code: 'REPOSITORY_CONFLICT' }),
+            refused(409, { code: 'REPOSITORY_CONFLICT' }),
+            ok({}),
+          ],
+        }),
+      );
+
+      const ids = syncIds();
+      expect(ids).toHaveLength(3);
+      expect(ids[1]).toBe(ids[0]);
+      expect(ids[2]).not.toBe(ids[0]);
+      expect(statusOf(lastOf(states), 'template:p1')?.status).toBe('done');
+    });
+
+    it('takes the template as landed, without sending it again, when the refs moved and its files are already there', () => {
+      const states = collect(orchestrator.start(createRequestFor(TEMPLATE_DOC)));
+      const landed: Reply = {
+        status: 200,
+        body: composeTemplateFiles([], TEMPLATE),
+        headers: { 'X-Template-Main-Sha': 'b'.repeat(40) },
+      };
+      serve(
+        withTemplate({
+          reads: [READ_BASE, landed],
+          sync: [refused(409, { code: 'REPOSITORY_CONFLICT' })],
+        }),
+      );
+
+      expect(syncIds()).toHaveLength(1);
+      expect(bodyOf(stepPath('template:p1'))).toEqual({
+        service: 'practical',
+        status: 'COMPLETED',
+      });
+      expect(statusOf(lastOf(states), 'template:p1')?.status).toBe('done');
+    });
+
+    it('stops the template as stale, for the next run, when the refs moved and its files are not the document files', () => {
+      const states = collect(orchestrator.start(createRequestFor(TEMPLATE_DOC)));
+      const moved: Reply = {
+        status: 200,
+        body: BASE_FILES,
+        headers: { 'X-Template-Main-Sha': 'b'.repeat(40) },
+      };
+      serve(
+        withTemplate({
+          reads: [READ_BASE, moved],
+          sync: [refused(409, { code: 'REPOSITORY_CONFLICT' })],
+        }),
+      );
+
+      expect(syncIds()).toHaveLength(1);
+      expect(bodyOf(stepPath('template:p1'))).toEqual({
+        service: 'practical',
+        status: 'PENDING',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_TEMPLATE_STALE',
+      });
+      const last = lastOf(states);
+      expect(statusOf(last, 'template:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_TEMPLATE_STALE',
+      });
+      expect(last.phase).toBe('incomplete');
     });
 
     it('fails the template when the repository refuses its content, and keeps the publication pending', () => {
@@ -2336,7 +2472,8 @@ describe('CourseImportOrchestrator', () => {
         'GET /practical-challenge/challenges/ch-p1/provisioning-status',
         'GET /practical-challenge/challenges/ch-p2/provisioning-status',
       ]);
-      expect(publishPhase.at(-2)).toBe(`PUT ${stepPath('publish:p2')}`);
+      expect(publishPhase.at(-3)).toBe(`PUT ${stepPath('publish:p2')}`);
+      expect(publishPhase.at(-2)).toBe(`POST /roadmap/courses/${COHORT_ID}/recovery/reconcile`);
       expect(publishPhase.at(-1)).toBe(`POST ${PREFIX}/complete`);
       expect(publishPhase.indexOf(`PUT ${stepPath('publish:p1')}`)).toBeLessThan(
         publishPhase.indexOf(`PUT ${stepPath('publish:p2')}`),
@@ -2389,6 +2526,7 @@ describe('CourseImportOrchestrator', () => {
         `GET /roadmap/courses/${COHORT_ID}`,
         'GET /practical-challenge/challenges/ch-p2/provisioning-status',
         `PUT ${stepPath('publish:p2')}`,
+        `POST /roadmap/courses/${COHORT_ID}/recovery/reconcile`,
         `POST ${PREFIX}/complete`,
       ]);
       expect(lastOf(resumed).phase).toBe('incomplete');

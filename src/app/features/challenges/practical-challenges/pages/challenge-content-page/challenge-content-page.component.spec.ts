@@ -2819,8 +2819,8 @@ describe('ChallengeContentPageComponent', () => {
       expect(clean.defaultPrevented).toBe(false);
 
       const workbench = fixture.debugElement.query(By.css('app-review-authoring-workbench'))
-        .componentInstance as unknown as { setTitle(value: string): void };
-      workbench.setTitle('Edited title');
+        .componentInstance as unknown as { setPrTitle(value: string): void };
+      workbench.setPrTitle('Edited title');
       fixture.detectChanges();
 
       const event = new Event('beforeunload', { cancelable: true });

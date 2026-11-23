@@ -36,7 +36,9 @@ import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store
 import {
   withSubsections,
   type RuleNode,
+  type Section,
 } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import type { Biome } from '../../../roadmap/data-access/roadmap/biomes';
 import {
   prerequisiteOptionsOf,
   type PrerequisiteSection,
@@ -55,6 +57,9 @@ import {
   type SectionFormValue,
 } from '../../ui/section-form-modal/section-form-modal.component';
 import { StickyActionsDirective } from '../../../../core/ui/sticky-actions/sticky-actions.directive';
+
+/** Biome a unit has when none was chosen. */
+const DEFAULT_BIOME: Biome = 'Forest';
 
 /** Translated message per status; the backend text is never shown, it can carry technical ids. */
 function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): string {
@@ -190,6 +195,11 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
   readonly createKey = computed(() =>
     this.isSection() ? 'courses.sectionForm.createSection' : 'courses.sectionForm.createSubsection',
   );
+  /**
+   * A section made from the roadmap map asks for what its unit shows there: the biome, and a name
+   * the roadmap accepts (3 to 80). From the Courses views the form stays as it is.
+   */
+  readonly mapSection = computed(() => this.isSection() && this.isMapReturn());
   /** Subtitle under the title: the parent section, or what a new section does. */
   readonly subtitle = computed(() =>
     this.isSection() ? this.i18n.t('courses.sectionForm.subtitles.section') : this.parentName(),
@@ -297,12 +307,13 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
           name: value.title,
           description: value.description,
           xpThreshold: 0,
+          ...(value.biome ? { biome: value.biome } : {}),
           ...(this.isSection() ? {} : { parentSectionId: this.parentId() }),
         },
         '__end',
         created => {
           this.created.set(true);
-          this.savePrerequisites(created.id, value.prerequisiteIds, () =>
+          this.savePrerequisites(created.id, value.prerequisiteIds, value.minXp, () =>
             this.leaveAfterCreate(created.id),
           );
         },
@@ -324,23 +335,35 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
           this.i18n.t('courses.general.created', { entity, title: section.title }),
         );
         const ids = value.prerequisiteIds;
-        if (!ids?.length && !this.isMapReturn()) {
+        const minXp = value.minXp;
+        const hasRule = (ids?.length ?? 0) > 0 || minXp !== undefined;
+        // A synced unit already has the default biome: only another one has to be saved.
+        const biome = value.biome && value.biome !== DEFAULT_BIOME ? value.biome : undefined;
+        const pending = hasRule || !!biome;
+        if (!pending && !this.isMapReturn()) {
           this.leaveTo(this.exitUrl());
           return;
         }
         // The section belongs to the course first: the roadmap learns about it on this sync, and
-        // only then can the rule be attached to it.
+        // only then can its biome and its rule be attached to its unit.
         this.store.syncSections({
           quiet: true,
+          includeSecondary: true,
           onOk: () => {
             const unit = this.store.unitOfCourseSection(section.title, section.id);
             if (!unit) {
-              this.prerequisitesNotSaved();
+              if (pending) this.prerequisitesNotSaved(!!biome);
+              else this.leaveTo(this.exitUrl());
               return;
             }
-            this.savePrerequisites(unit.id, ids, () => this.leaveAfterCreate(unit.id));
+            this.saveBiome(unit, biome, () =>
+              this.savePrerequisites(unit.id, ids, minXp, () => this.leaveAfterCreate(unit.id)),
+            );
           },
-          onError: () => this.prerequisitesNotSaved(),
+          onError: () => {
+            if (pending) this.prerequisitesNotSaved(!!biome);
+            else this.leaveTo(this.exitUrl());
+          },
         });
       },
       error: (error: unknown) => {
@@ -365,36 +388,63 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
     this.leaveTo(this.router.serializeUrl(tree));
   }
 
-  /** The subsection exists but its rule could not be attached: say so and go back. */
-  private prerequisitesNotSaved(): void {
+  /**
+   * The subsection exists but its unit is not on the map yet, so its rule (and the biome, when
+   * one was picked) could not be attached: say so and go back.
+   */
+  private prerequisitesNotSaved(withBiome = false): void {
     this.creating.set(false);
     this.toast.warning(
       this.i18n.t('courses.general.prerequisitesPendingTitle'),
-      this.i18n.t('courses.general.prerequisitesPendingBody'),
+      this.i18n.t(
+        withBiome
+          ? 'courses.general.mapFieldsPendingBody'
+          : 'courses.general.prerequisitesPendingBody',
+      ),
     );
     this.leaveTo(this.exitUrl());
+  }
+
+  /**
+   * Courses has no biome: it belongs to the roadmap unit the sync just made. A refused save is
+   * told by the store, and the rest of the flow still goes on.
+   */
+  private saveBiome(unit: Section, biome: Biome | undefined, done: () => void): void {
+    if (!biome) {
+      done();
+      return;
+    }
+    this.store.editSection(
+      unit.id,
+      { name: unit.name, xpThreshold: unit.xpThreshold, biome },
+      done,
+      done,
+    );
   }
 
   private savePrerequisites(
     unitId: string,
     prerequisiteIds: readonly string[] | undefined,
+    minXp: number | undefined,
     done: () => void,
   ): void {
-    if (!prerequisiteIds?.length) {
+    const ids = prerequisiteIds ?? [];
+    if (!ids.length && minXp === undefined) {
       done();
       return;
     }
-    // A node of another section cannot travel in the flat list of sections: with one picked, the
-    // rule is saved as a tree whose leaves say which are nodes and which are sections.
+    // A node of another section or a minimum XP cannot travel in the flat list of sections: save
+    // the rule as a tree so typed leaves and minXp are preserved (same path as SectionEditPage).
     const nodes = this.nodeIds();
-    const operands: RuleNode[] = prerequisiteIds.map(id =>
+    const operands: RuleNode[] = ids.map(id =>
       nodes.has(id) ? { elementId: id, elementType: 'NODE' } : ruleLeaf(id),
     );
-    const rule = prerequisiteIds.some(id => nodes.has(id)) ? ruleGroup('AND', operands) : undefined;
+    const needsTree = minXp !== undefined || ids.some(id => nodes.has(id));
+    const rule = needsTree ? ruleGroup('AND', operands, minXp) : undefined;
     // When the rule is refused the store already tells why: the page only goes back.
     this.store.saveUnitRules(
       unitId,
-      { mode: 'AND', prerequisiteIds: [...prerequisiteIds], ...(rule ? { rule } : {}) },
+      { mode: 'AND', prerequisiteIds: [...ids], ...(rule ? { rule } : {}) },
       done,
       () => {
         this.creating.set(false);
@@ -422,7 +472,11 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
     const form = this.form();
     if (!form || this.leaveConfirmed) return false;
     return (
-      !!form.title().trim() || !!form.description().trim() || form.prerequisiteIds().length > 0
+      !!form.title().trim() ||
+      !!form.description().trim() ||
+      form.prerequisiteIds().length > 0 ||
+      !!form.minXpText().trim() ||
+      (form.showMapFields() && form.biome() !== DEFAULT_BIOME)
     );
   }
 

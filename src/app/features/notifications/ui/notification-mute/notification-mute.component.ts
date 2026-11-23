@@ -1,18 +1,18 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericIconButton } from '@2026-p4-fe/ui';
+import { GenericIcon, GenericIconButton } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
 import { NotificationMuteService } from '../../data-access/notification-mute.service';
 
 /**
- * Megaphone beside a notification title. Pressed, it is crossed out and that
+ * Speaker beside a notification title. Pressed, it shows the muted speaker and that
  * category no longer plays its arrival sound.
  */
 @Component({
   selector: 'app-notification-mute',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericIconButton],
+  imports: [GenericIcon, GenericIconButton],
   template: `
     <button
       genericIconButton
@@ -23,21 +23,7 @@ import { NotificationMuteService } from '../../data-access/notification-mute.ser
       [attr.aria-label]="label()"
       (click)="toggle($event)"
     >
-      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-        <path
-          fill="currentColor"
-          d="M3 9.5v5h3.2L12 19.2V4.8L6.2 9.5H3zm11.2 2.5a3.2 3.2 0 0 0-1.7-2.8v5.6a3.2 3.2 0 0 0 1.7-2.8z"
-        />
-        @if (muted()) {
-          <path
-            d="M5 19.5 19.5 5"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.2"
-            stroke-linecap="round"
-          />
-        }
-      </svg>
+      <generic-icon [name]="muted() ? 'volume-off' : 'volume-high'" [size]="16" />
     </button>
   `,
   styles: `

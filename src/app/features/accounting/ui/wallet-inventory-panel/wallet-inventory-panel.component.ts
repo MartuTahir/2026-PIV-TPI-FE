@@ -13,7 +13,11 @@ import {
 } from '../../data-access/equip-layout';
 import { tileScope } from '../../data-access/item-art';
 import { sectionOfRow } from '../../data-access/accounting.models';
-import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
+import type {
+  AccountingItem,
+  CourseAccounting,
+  ItemScope,
+} from '../../data-access/accounting.models';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
@@ -62,14 +66,17 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
           <div class="compartments">
             @for (row of bagRows(); track row.row) {
               <div class="compartment">
+                <!-- Named like the rows of the backpack: the kit marker of the scope the row holds
+                     and its name, with what it takes under them. -->
                 <div class="comp-label">
-                  <generic-badge
-                    [tone]="row.section.tone"
-                    [appearance]="row.section.appearance"
-                    size="sm"
-                  >
-                    {{ row.section.labelKey | t }}
-                  </generic-badge>
+                  <div class="comp-title">
+                    <span
+                      class="scope-mark"
+                      [class]="'tpi-scope-' + scopeOf(row.section.scope)"
+                      aria-hidden="true"
+                    ></span>
+                    <h3 class="comp-name">{{ row.section.labelKey | t }}</h3>
+                  </div>
                   <small>{{ row.section.hintKey | t }}</small>
                 </div>
                 <!-- ui-kit#250: generic-item-slot is always a button (a "+" when free, a remove
@@ -85,6 +92,12 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
                         [attr.data-glow]="cell.glow"
                         [attr.aria-label]="cell.label"
                       >
+                        <!-- The marker of the item's scope, in the corner as on its tile in the backpack. -->
+                        <span
+                          class="scope-mark tile-mark"
+                          [class]="'tpi-scope-' + cell.glow"
+                          aria-hidden="true"
+                        ></span>
                         <app-item-icon-3d
                           [kind]="item.art.kind"
                           [tier]="item.art.tier"
@@ -96,6 +109,7 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
                           <generic-badge
                             class="in-use-mark"
                             tone="gold"
+                            appearance="solid"
                             size="sm"
                             aria-hidden="true"
                           >
@@ -183,4 +197,9 @@ export class WalletInventoryPanelComponent {
   /** Units drawn in the backpack, equipped or in use, so the count matches what the student sees. */
   protected readonly placedCount = computed(() => layoutIds(this.layout()).length);
   protected readonly reservedCount = computed(() => countUnits(this.course().reservedItems));
+
+  /** Kit scope of a row, which names the shape and colour of its marker. */
+  protected scopeOf(scope: ItemScope): string {
+    return tileScope(scope);
+  }
 }

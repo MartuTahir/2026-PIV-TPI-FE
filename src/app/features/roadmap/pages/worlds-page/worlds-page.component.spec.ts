@@ -2,7 +2,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import type { WritableSignal } from '@angular/core';
-import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router, RouterLink } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { NEVER, type Observable, map, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,6 +24,7 @@ import { SectionsService } from '../../../courses/data-access/sections.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import type { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
 import type { Roadmap } from '../../data-access/roadmap/roadmap.models';
+import { ARCHIPELAGO_RANKING_NAVIGATION } from '../../../ranking/data-access/ranking-view-preference';
 
 /** Members the component keeps `protected`, seen from the test. */
 interface WorldsInternals {
@@ -102,7 +103,7 @@ describe('WorldsComponent (island map)', () => {
     port?: new () => InMemoryRoadmapAdapter;
     beforeCreate?: () => void;
     /** Session role as `AuthService.roles()` reports it; a student unless a test says otherwise. */
-    role?: string;
+    role?: string | null;
   }
 
   async function create({
@@ -155,8 +156,8 @@ describe('WorldsComponent (island map)', () => {
         {
           provide: AuthService,
           useValue: {
-            currentUser: signal({ id: 'student-1', role }),
-            roles: computed(() => role),
+            currentUser: signal(role === null ? null : { id: 'student-1', role }),
+            roles: computed(() => role ?? undefined),
           },
         },
       ],
@@ -176,17 +177,30 @@ describe('WorldsComponent (island map)', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
-  it('keeps the ranking shortcut for students and drops it for a professor', async () => {
-    const student = await create();
-    const studentRoot = student.nativeElement as HTMLElement;
-    expect(studentRoot.querySelector('.worlds-hud-right a.worlds-action')).not.toBeNull();
-    expect(studentRoot.hasAttribute('data-worlds-header')).toBe(true);
-    TestBed.resetTestingModule();
+  it.each([
+    ['student', true],
+    ['teacher', false],
+    ['gestor', false],
+    ['admin', false],
+    [null, false],
+  ] as const)('only shows the 3D ranking shortcut for a student (%s)', async (role, visible) => {
+    const fixture = await create({
+      role,
+      beforeCreate: (): void => {
+        vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue('/o/tup/roadmap/worlds');
+      },
+    });
+    const root = fixture.nativeElement as HTMLElement;
 
-    const professor = await create({ role: 'teacher' });
-    const professorRoot = professor.nativeElement as HTMLElement;
-    expect(professorRoot.querySelector('.worlds-hud-right a.worlds-action')).toBeNull();
-    expect(professorRoot.hasAttribute('data-worlds-header')).toBe(true);
+    expect(root.hasAttribute('data-worlds-header')).toBe(true);
+    const shortcut = fixture.debugElement.query(By.css('.worlds-hud-right a.worlds-action'));
+    expect(shortcut !== null).toBe(visible);
+    if (shortcut) {
+      expect(shortcut.injector.get(RouterLink).info).toBe(ARCHIPELAGO_RANKING_NAVIGATION);
+      expect((shortcut.nativeElement as HTMLAnchorElement).getAttribute('href')).toBe(
+        `/o/tup/courses/${encodeURIComponent(COURSE_SEED_ID)}/ranking`,
+      );
+    }
   });
 
   it('opens Menú without duplicate inventory with a text button and closes it with Escape', async () => {

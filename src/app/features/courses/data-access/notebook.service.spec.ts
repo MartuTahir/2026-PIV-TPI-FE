@@ -263,6 +263,36 @@ describe('NotebookService', () => {
     expect(http.calls[0].options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
+  it('reads the models of the own key quietly and traced, idle without a course', () => {
+    const { http, service } = setup();
+    const cohortId = signal<string | undefined>(undefined);
+
+    service.keyModels(cohortId);
+    expect(http.requestFn?.()).toBeUndefined();
+    cohortId.set('c 1');
+    const request = http.requestFn?.() as HttpResourceRequest;
+    expect(request.url).toBe('/llm/courses/c%201/agent/notebook/key/model');
+    expect(request.context!.get(SKIP_ERROR_TOAST)).toBe(true);
+    const headers = request.headers as Record<string, string>;
+    expect(headers['traceparent']).toMatch(/^00-/);
+    expect(headers['X-Request-Id']).toBeTruthy();
+  });
+
+  it('picks the model of the own key with PUT .../key/model, quiet and traced', () => {
+    const { http, service } = setup();
+    service.setKeyModel('c 1', 'd-1').subscribe();
+    service.setKeyModel('c 1', null).subscribe();
+    expect(http.calls.map(c => `${c.method} ${c.url}`)).toEqual([
+      'PUT /llm/courses/c%201/agent/notebook/key/model',
+      'PUT /llm/courses/c%201/agent/notebook/key/model',
+    ]);
+    expect(http.calls.map(c => c.body)).toEqual([{ deploymentId: 'd-1' }, { deploymentId: null }]);
+    const headers = http.calls[0].options?.headers as Record<string, string>;
+    expect(headers['traceparent']).toMatch(/^00-/);
+    expect(headers['X-Request-Id']).toBeTruthy();
+    expect(http.calls.every(c => c.options?.context?.get(SKIP_ERROR_TOAST))).toBe(true);
+  });
+
   it('reads, saves and resets the default profile or the one of a conversation', () => {
     const { http, service } = setup();
     const conversation = signal<string | undefined>(undefined);

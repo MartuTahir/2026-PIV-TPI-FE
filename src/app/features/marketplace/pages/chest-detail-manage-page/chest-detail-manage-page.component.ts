@@ -47,6 +47,7 @@ import {
 import { chestPrizeKind, chestPrizeLabel } from '../../data-access/chest-prize-display';
 import { ChestPrizeGroup, chestPrizeSummary } from '../../data-access/chest-prize-groups';
 import { chestPrizeCountText } from '../../data-access/chest-count.text';
+import { currentOfferIcons } from '../../data-access/current-offer-icons';
 import { ItemIcon, itemIconOf } from '../../data-access/item-icon';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
@@ -118,6 +119,9 @@ export class ChestDetailManagePageComponent {
   readonly embedded = input(false);
   /** Section to return to after the chest is deleted (`chests`, or empty for catalog). */
   readonly returnTo = input<string | undefined>(undefined);
+
+  /** The icon each course offer shows today, so the prizes read as the shop shows them. */
+  private readonly offerIcons = currentOfferIcons(() => this.courseId());
 
   /** Where leaving the detail lands: the panel's section, or the chests list. */
   protected returnTarget(): (string | number)[] {
@@ -336,9 +340,14 @@ export class ChestDetailManagePageComponent {
     return chestPrizeKind(prize);
   }
 
-  /** Shape and colour the prize's offer stored, or the derived shape while the backend omits it. */
+  /**
+   * Shape and colour of the prize's offer as the shop shows it today; the icon the chest kept when
+   * the offer is no longer listed, or the derived shape while the backend omits it.
+   */
   protected prizeIcon(prize: ChestPrizeResponse): ItemIcon {
-    return itemIconOf(prize.itemType, prize, prize);
+    const current =
+      prize.sourceOfferId == null ? undefined : this.offerIcons().get(prize.sourceOfferId);
+    return current ?? itemIconOf(prize.itemType, prize, prize);
   }
 
   /** Name of a prize in the active language; a coins or XP prize is named by its amount. */

@@ -20,7 +20,19 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, type UrlTree } from '@angular/router';
-import { forkJoin, map, switchMap, throwError } from 'rxjs';
+import {
+  defaultIfEmpty,
+  filter,
+  forkJoin,
+  map,
+  of,
+  switchMap,
+  take,
+  takeWhile,
+  throwError,
+  timer,
+  type Observable,
+} from 'rxjs';
 
 import {
   GenericButton,
@@ -59,9 +71,11 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { FormSkeletonComponent } from '../../../../core/ui/form-skeleton/form-skeleton.component';
+import { FormStepsSkeletonComponent } from '../../../../core/ui/form-skeleton/form-steps-skeleton.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../core/format';
 import { HttpGenericService } from '../../../../core/http';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { I18nPort, type I18nParams, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -91,7 +105,12 @@ import { ChallengesService } from '../../../challenges/data-access/challenges.se
 import { TeachingOptionsService } from '../../../challenges/data-access/teaching-options.service';
 import type { TeachingDestination } from '../../../challenges/data-access/teaching-options.models';
 import { ChallengeAuthoringService } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
-import { isPracticalContentSaved } from '../../../challenges/practical-challenges/data-access/practical-content-saved.store';
+import {
+  isPracticalContentSaved,
+  isPracticalRevisionFrozen,
+  markPracticalRevisionFrozen,
+} from '../../../challenges/practical-challenges/data-access/practical-content-saved.store';
+import { RevisionPublicationComponent } from '../../../challenges/practical-challenges/retest/ui/revision-publication/revision-publication.component';
 import { GRADING_PLAN_ENABLED } from '../../../challenges/practical-challenges/data-access/grading-plan.flag';
 import { GradingPlanService } from '../../../challenges/practical-challenges/data-access/grading-plan.service';
 import { ChallengeType as PracticalChallengeType } from '../../../challenges/practical-challenges/data-access/practical-challenges.models';
@@ -145,6 +164,7 @@ import {
 import { FieldHelpComponent } from '../../../challenges/ui/field-help/field-help.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { elementFitHeight } from '../../../../core/ui/window-fit/window-fit';
+import { generateUuidV4 } from '../../../../core/utils/secure-random-uuid';
 import { ChallengeRulesCardComponent } from '../../../challenges/ui/challenge-rules-card/challenge-rules-card.component';
 import { ComposeQuizPageComponent } from '../../../challenges/theoretical-challenges/pages/compose-quiz-page/compose-quiz-page.component';
 import { ChallengeAudiencePickerComponent } from '../../../challenges/theoretical-challenges/ui/challenge-audience-picker/challenge-audience-picker.component';
@@ -157,7 +177,10 @@ import {
   isRestricted,
   sameAudience,
 } from '../../../challenges/theoretical-challenges/data-access/challenge-audience.models';
-import { theoryItemTypeLabel } from '../../../challenges/theoretical-challenges/data-access/theory-bank.models';
+import {
+  type QuizSaveFailureReason,
+  theoryItemTypeLabel,
+} from '../../../challenges/theoretical-challenges/data-access/theory-bank.models';
 import {
   CREATED_CHALLENGE_STATE_KEY,
   type ChallengeAuthoringContext,
@@ -182,6 +205,8 @@ import type {
 } from '../../../marketplace/data-access/catalog-manage.models';
 import { toNodeDifficulty } from '../../data-access/challenge-pool/challenge-pool-mapper';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
+import { ChallengeCopyService } from '../../data-access/challenge-copy/challenge-copy.service';
+import type { ChallengeCopyOperation } from '../../data-access/challenge-copy/challenge-copy.models';
 import { CourseParametersStore } from '../../data-access/course-parameters/course-parameters.store';
 import type {
   ChallengePoolChoices,
@@ -213,6 +238,7 @@ import { CourseContentService } from '../../../courses/data-access/course-conten
 import type { CourseContent } from '../../../courses/data-access/course-content.models';
 import { NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
 import { PrerequisiteFinderComponent } from '../../ui/prerequisite-finder/prerequisite-finder.component';
+import { nodeAiOverrideState, type NodeAiEligibility } from '../../domain/node-ai-eligibility';
 import {
   onlySelectedPrerequisites,
   prerequisiteOptionsForNewNode,
@@ -273,7 +299,7 @@ import {
 
 /**
  * Steps of the page, in order: the challenge, its rules, its place in the course, its content and
- * a review. An existing challenge skips its rules and its content: both are already set.
+ * a review. An existing challenge skips its content; its rules step keeps the node overrides.
  */
 export type ChallengeNodeStep = 'challenge' | 'rules' | 'course' | 'content' | 'review';
 
@@ -295,8 +321,15 @@ const AGENTIC_TUTOR_TEXTS: Readonly<Record<AgenticTutorModality, string>> = {
 const STEPS: readonly ChallengeNodeStep[] = ['challenge', 'rules', 'course', 'content', 'review'];
 /** The guided recovery only asks for the type, the generated content and the final review. */
 const RECOVERY_STEPS: readonly ChallengeNodeStep[] = ['challenge', 'content', 'review'];
-/** Steps a challenge the teacher already has does not go through. */
+/** Steps a challenge the teacher already has does not go through: it is linked, never authored here. */
 const EXISTING_SKIPS: readonly ChallengeNodeStep[] = ['content'];
+
+/**
+ * How often the page asks for a copy operation that is still `PENDING`, and how many times before
+ * it stops and offers a retry: a copy that takes longer than this keeps running in the Motor.
+ */
+const COPY_POLL_MS = 1_000;
+const COPY_POLL_LIMIT = 120;
 
 /**
  * Where the content stands, for the review: a quiz written and valid, started but with something to
@@ -350,6 +383,14 @@ interface PageDraft {
    * leaving for the practical editor is still valid on return.
    */
   readonly openedAt?: string;
+  /** Active wizard step at the moment the draft was saved. */
+  readonly step?: ChallengeNodeStep;
+  /** Whether the teacher opted into prerequisites even before ticking a node or unit. */
+  readonly prerequisitesWanted?: boolean;
+  /** Challenge source selected in step 1 (absent in drafts created before reload recovery). */
+  readonly source?: ChallengeSource;
+  /** Existing challenge id when `source === 'existing'`. */
+  readonly existingId?: string;
 }
 
 /** New-challenge draft values preserved while the teacher inspects an existing challenge. */
@@ -365,6 +406,14 @@ interface NewDraftSnapshot {
 
 /** Query value the editor hands back with, so the page reopens «Contenido» from its draft. */
 const RESUME_CONTENT = 'content';
+/** Deduplication key for the restored-draft toast so reloads/re-inits never stack duplicates. */
+const RESTORED_DRAFT_TOAST_KEY = 'challenge-node-create-draft-restored';
+/** Auto-dismiss delay in ms for the restored-draft notice toast. */
+const RESTORED_DRAFT_TOAST_DURATION_MS = 10_000;
+/** Deduplication key for the rules-reset undo toast so repeated resets refresh in place. */
+const RULES_RESET_TOAST_KEY = 'challenge-rules-reset';
+/** Debounce delay in ms for auto-saving wizard draft changes to sessionStorage. */
+const DRAFT_AUTOSAVE_DEBOUNCE_MS = 250;
 
 /** Order of the technologies in «Contenido»: what runs on the server first, then the browser. */
 const TECHNOLOGY_KIND_ORDER: readonly TechnologyKind[] = [
@@ -426,10 +475,37 @@ const TIME_LIMIT_MAX = 24 * 60;
  */
 type LivesMode = 'NONE' | 'STANDARD' | 'RECOVERY';
 
+type ResettableRuleSettings = Pick<
+  ChallengeSettings,
+  | 'scoreRounding'
+  | 'gradingMode'
+  | 'itemsAllowed'
+  | 'allowedItemEffects'
+  | 'maxItemsPerAttempt'
+  | 'timeLimitMinutes'
+  | 'onTimeLimit'
+  | 'cooldownMinutes'
+  | 'retryPenaltyPercent'
+  | 'countedAttempt'
+  | 'llmAllowed'
+  | 'tutorMode'
+>;
+
+/** Rules state captured before resetting to defaults so the undo toast can restore it. */
+interface RulesSnapshot {
+  readonly difficulty: ChallengeDifficulty;
+  readonly approvalThreshold: string;
+  readonly retries: string;
+  readonly aiEvaluator: boolean;
+  readonly livesMode: LivesMode;
+  readonly lastItemEffects: readonly string[];
+  readonly settings: ResettableRuleSettings;
+}
+
 /** A large figure of the review: a value with its label. */
 interface ReviewStat {
   readonly label: string;
-  readonly value: number;
+  readonly value: string | number;
   readonly of?: string;
   /**
    * A line icon of the kit: what passing, a retry and XP look like. It keeps the kit's colour: the
@@ -513,6 +589,7 @@ const NOTHING_SAVED: Progress = {
   standalone: true,
   imports: [
     FormSkeletonComponent,
+    FormStepsSkeletonComponent,
     StickyActionsDirective,
     AllowedItemsPickerComponent,
     ErrorStateComponent,
@@ -524,6 +601,7 @@ const NOTHING_SAVED: Progress = {
     ComposeQuizPageComponent,
     ChallengeAudiencePickerComponent,
     ExistingChallengeDrawerComponent,
+    RevisionPublicationComponent,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -614,6 +692,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private readonly nodeDrafts = inject(NodeDraftStorage);
   readonly pool = inject(ChallengePoolStore);
   private readonly roadmapParameters = inject(CourseParametersStore);
+  private readonly copies = inject(ChallengeCopyService);
 
   /** Route `:cohortId`; empty when opened read-only without course context. */
   readonly cohortId = input<string>('');
@@ -913,6 +992,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       (!this.node() || !isEditableActivity(this.node()!)),
   );
   readonly roadmapStatus = this.store.roadmapStatus;
+  /** The wizard is on screen, so the strip of steps beside the title is too. */
+  readonly showSteps = computed(
+    () =>
+      !this.loading() &&
+      !this.archivedView() &&
+      !this.readOnlyLoadFailed() &&
+      !(!this.isReadOnly() && !this.canWrite()) &&
+      !(!this.isReadOnly() && this.roadmapStatus() === 'error') &&
+      !this.nodeMissing() &&
+      !this.unitMissing(),
+  );
   readonly unitMissing = computed(
     () =>
       !this.isReadOnly() &&
@@ -921,8 +1011,27 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       !this.unit() &&
       !this.nodeId(),
   );
+  /**
+   * A GESTOR (or a read-only teacher) without an active teaching assignment in this cohort: the
+   * page says it in the person's words instead of letting the Motor answer a 403. An unknown
+   * membership (still loading, or an ADMIN outside the roster) never shows it.
+   */
+  readonly teachingAssignmentMissing = computed(() => {
+    const membership = this.facade.membership();
+    // A read-only teacher is assigned: their own callout explains the role, not a missing assignment.
+    const readOnlyTeacher = membership?.role === 'PROFESSOR_READ_ONLY';
+    return (
+      !this.facade.isLoading() &&
+      this.permissions.can('authorChallenges') &&
+      !!this.facade.cohort() &&
+      membership !== null &&
+      !membership.canWrite &&
+      !readOnlyTeacher
+    );
+  });
   readonly canWrite = computed(
     () =>
+      !this.teachingAssignmentMissing() &&
       !this.isReadOnly() &&
       (this.facade.canWrite() ||
         (this.permissions.can('editRoadmap') &&
@@ -1038,23 +1147,42 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     }));
   });
   readonly existingId = signal('');
+  /**
+   * A challenge the teacher already has: the page only links it (copying it into this course) and
+   * configures the node. Its definition, its rules and its quiz belong to its own editor.
+   */
+  readonly linkOnly = computed(() => this.source() === 'existing');
+  /** The published practical challenge whose new revision is being published after its edit; empty when none. */
+  protected readonly publishingRevisionOf = signal('');
   private readonly needsLoadedChallenge = computed(
     () =>
       !!this.nodeId() ||
       this.source() === 'existing' ||
       (this.isReadOnly() && !!this.resolvedChallengeId()),
   );
+  /**
+   * The catalog, the versions and the opening are read only for a challenge authored here: a linked
+   * one is read from its preview, so `/versiones` and `/opening` are never called for it.
+   */
+  private readonly loadsEditableChallenge = computed(
+    () => this.needsLoadedChallenge() && !this.linkOnly(),
+  );
   private readonly editCatalog = this.challenges.getChallengeResource(
-    () => (this.needsLoadedChallenge() ? this.resolvedChallengeId() || undefined : undefined),
+    () => (this.loadsEditableChallenge() ? this.resolvedChallengeId() || undefined : undefined),
     new HttpContext().set(SKIP_ERROR_TOAST, true),
   );
   private readonly editVersions = this.challenges.getChallengeVersionsResource(
-    () => (this.needsLoadedChallenge() ? this.resolvedChallengeId() || undefined : undefined),
+    () => (this.loadsEditableChallenge() ? this.resolvedChallengeId() || undefined : undefined),
     new HttpContext().set(SKIP_ERROR_TOAST, true),
+  );
+  /** Read-only data of a linked challenge: title, modality, level and rules, never its content. */
+  private readonly existingPreview = this.challenges.getChallengePreviewResource(() =>
+    this.linkOnly() && this.existingId() ? this.existingId() : undefined,
   );
   private readonly gradingPlanEnabled = inject(GRADING_PLAN_ENABLED);
   private readonly savedPlan = inject(GradingPlanService).state(() =>
     (this.nodeId() || this.isReadOnly()) &&
+    !this.linkOnly() &&
     this.form.type() === 'PRACTICAL' &&
     this.gradingPlanEnabled
       ? this.resolvedChallengeId() || undefined
@@ -1081,23 +1209,25 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         : ''),
   );
   private readonly editOpening = this.challenges.getChallengeOpeningResource(() =>
-    !this.isReadOnly() && this.needsLoadedChallenge()
+    !this.isReadOnly() && this.loadsEditableChallenge()
       ? this.resolvedChallengeId() || undefined
       : undefined,
   );
-  readonly editChallengeLoading = computed(
-    () =>
-      this.needsLoadedChallenge() &&
-      (!!this.editCatalog.isLoading() ||
-        !!this.editVersions.isLoading() ||
-        (!this.isReadOnly() && !!this.editOpening.isLoading())),
+  readonly editChallengeLoading = computed(() =>
+    this.linkOnly()
+      ? this.needsLoadedChallenge() && !!this.existingPreview.isLoading()
+      : this.needsLoadedChallenge() &&
+        (!!this.editCatalog.isLoading() ||
+          !!this.editVersions.isLoading() ||
+          (!this.isReadOnly() && !!this.editOpening.isLoading())),
   );
-  readonly editChallengeFailed = computed(
-    () =>
-      this.needsLoadedChallenge() &&
-      (!!this.editCatalog.error() ||
-        !!this.editVersions.error() ||
-        (!this.isReadOnly() && !!this.editOpening.error())),
+  readonly editChallengeFailed = computed(() =>
+    this.linkOnly()
+      ? this.needsLoadedChallenge() && !!this.existingPreview.error()
+      : this.needsLoadedChallenge() &&
+        (!!this.editCatalog.error() ||
+          !!this.editVersions.error() ||
+          (!this.isReadOnly() && !!this.editOpening.error())),
   );
   reloadReadOnly(): void {
     this.editCatalog.reload();
@@ -1217,6 +1347,46 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       ? this.poolItems().find(item => item.challengeId === this.existingId())
       : undefined,
   );
+
+  // ---- 1b. The copy of a linked challenge into this course (F-06).
+  /** Where the copy of the linked challenge stands; `idle` while nothing was asked yet. */
+  readonly copyStatus = signal<'idle' | 'pending' | 'completed' | 'failed'>('idle');
+  /** Challenge the copy became, once the Motor completed it. */
+  private readonly copyDestinationId = signal<string | null>(null);
+  /** Source the completed copy belongs to: another pick starts a new copy. */
+  private readonly copiedFromId = signal<string | null>(null);
+  /** A copy is in flight: the footer waits and the review says it. */
+  readonly copyPending = computed(() => this.copyStatus() === 'pending');
+  /** The linked challenge already exists in this course as the copy of this same page. */
+  readonly copyApplied = computed(
+    () => this.copyStatus() === 'completed' && this.copiedFromId() === this.existingId(),
+  );
+  /**
+   * The challenge the node links: the copy once it exists, the node's own while it already has one,
+   * and otherwise the challenge picked. The source of a copy is never linked: the copy is.
+   */
+  readonly linkedChallengeId = computed<string | undefined>(() => {
+    if (this.copyApplied()) return this.copyDestinationId() ?? undefined;
+    if (this.source() === 'replacement') return this.progress().challenge?.id;
+    if (this.linkOnly()) return this.node()?.challengeId;
+    return this.existingId() || undefined;
+  });
+  /**
+   * Whether saving has to copy the picked challenge into this course first: a new node always, and
+   * an edited node only when the challenge picked is not the one it already links.
+   */
+  private readonly needsCopy = computed(
+    () =>
+      this.linkOnly() &&
+      !!this.existingId() &&
+      !this.copyApplied() &&
+      this.existingId() !== this.node()?.challengeId,
+  );
+  /** Saving copies the picked challenge first: what the notice beside it says. */
+  readonly copyOnSave = computed(() => this.needsCopy());
+  /** Idempotency-Key of each copy: a retry of the same copy reuses it, a new one gets a fresh key. */
+  private readonly copyKeys = new Map<string, string>();
+
   readonly iconDrawerOpen = signal(false);
   readonly existingDrawerOpen = signal(false);
   readonly iconKey = signal<IconKey>(ICON_KEYS[0]);
@@ -1348,6 +1518,37 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       ['none', 'denied'].includes(this.aiPermission()),
   );
 
+  /**
+   * Whether the node may set its own AI, and why not: a course that asked for the AI but is not
+   * calibrated, a course without it, or a node a student already started. Only read once the course is known.
+   */
+  readonly nodeAiEligibility = computed<NodeAiEligibility>(() => {
+    const cohort = this.aiCohortResource.hasValue() ? this.aiCohortResource.value() : undefined;
+    return nodeAiOverrideState({
+      calibrationStatus: cohort?.calibrationStatus,
+      aiEnabled: cohort?.aiEnabled,
+      aiLocked: this.nodeAiLocked(),
+    });
+  });
+  /**
+   * The course cannot give this node its own AI. A frozen node is not this case (its pill says so
+   * itself), and nothing is blocked until the course has been read.
+   */
+  readonly nodeAiUnavailable = computed(() => {
+    const permission = this.aiPermission();
+    if (permission !== 'allowed' && permission !== 'denied') return false;
+    const state = this.nodeAiEligibility();
+    return !state.allowed && state.reason !== 'locked';
+  });
+  /** Text that tells the teacher why the node cannot set its own AI, or '' when it can. */
+  readonly nodeAiBlockedText = computed(() => {
+    this.i18n.lang();
+    // A course that never asked for AI hides its controls with nothing to explain.
+    return this.nodeAiUnavailable() && this.nodeAiEligibility().reason === 'not-calibrated'
+      ? this.i18n.t('challengeNodeCreate.ai.blocked.not-calibrated')
+      : '';
+  });
+
   // ---- 2. Rules (the Motor's).
   /** Retries the teacher picks from: none to three, never above the engine's ceiling (PAR-13). */
   readonly retryChoices = computed(() => {
@@ -1414,11 +1615,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     if (this.isReadOnly()) return this.hasNodeContext() && this.ruleScope() === 'node';
     return (this.source() !== 'new' || !!this.nodeId()) && this.ruleScope() === 'node';
   });
-  /** Whether store items are enabled for this node (never on when the challenge forbids them). */
-  readonly nodeItemsAllowed = computed(
-    () =>
-      this.form.settings().itemsAllowed &&
-      (this.nodeEffectsInherited() || this.nodeEffectsReset() || this.nodeEffects().length > 0),
+  /**
+   * Whether store items are enabled for this node: the challenge's own switch while the node
+   * inherits, and the node's own list otherwise (it may enable what the challenge locks).
+   */
+  readonly nodeItemsAllowed = computed(() =>
+    this.nodeEffectsInherited() || this.nodeEffectsReset()
+      ? this.form.settings().itemsAllowed
+      : this.nodeEffects().length > 0,
   );
   /** Summary of the node's allowed items disclosure, showing both count and inheritance state. */
   readonly nodeItemsSummary = computed(() => {
@@ -1438,14 +1642,37 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** Puts back the values a new challenge starts with, for the fields of the «Reglas» step only. */
   resetRules(): void {
     if (this.isReadOnly()) return;
+    const settings = this.form.settings();
+    const previous: RulesSnapshot = {
+      difficulty: this.form.difficulty(),
+      approvalThreshold: this.form.approvalThreshold(),
+      retries: this.form.retries(),
+      aiEvaluator: this.form.aiEvaluator(),
+      livesMode: this.livesMode(),
+      lastItemEffects: [...this.lastItemEffects],
+      settings: {
+        scoreRounding: settings.scoreRounding,
+        gradingMode: settings.gradingMode,
+        itemsAllowed: settings.itemsAllowed,
+        allowedItemEffects: [...settings.allowedItemEffects],
+        maxItemsPerAttempt: settings.maxItemsPerAttempt,
+        timeLimitMinutes: settings.timeLimitMinutes,
+        onTimeLimit: settings.onTimeLimit,
+        cooldownMinutes: settings.cooldownMinutes,
+        retryPenaltyPercent: settings.retryPenaltyPercent,
+        countedAttempt: settings.countedAttempt,
+        llmAllowed: settings.llmAllowed,
+        tutorMode: settings.tutorMode,
+      },
+    };
     this.form.difficulty.set(NEW_CHALLENGE_DEFAULTS.difficulty);
     this.form.approvalThreshold.set(NEW_CHALLENGE_DEFAULTS.approvalThreshold);
     this.form.retries.set(NEW_CHALLENGE_DEFAULTS.retries);
     this.form.aiEvaluator.set(false);
     if (this.rulesInWizard()) this.livesMode.set('STANDARD');
     this.lastItemEffects = [];
-    this.form.settings.update(settings => ({
-      ...settings,
+    this.form.settings.update(current => ({
+      ...current,
       scoreRounding: CREATE_SETTINGS.scoreRounding,
       gradingMode: CREATE_SETTINGS.gradingMode,
       itemsAllowed: CREATE_SETTINGS.itemsAllowed,
@@ -1459,6 +1686,49 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       llmAllowed: CREATE_SETTINGS.llmAllowed,
       tutorMode: CREATE_SETTINGS.tutorMode,
     }));
+    this.rulesResetToastId = this.toast.show(
+      'neutral',
+      this.i18n.t('challengeNodeCreate.rulesStep.resetToast'),
+      undefined,
+      {
+        dedupeKey: RULES_RESET_TOAST_KEY,
+        action: {
+          label: this.i18n.t('challengeNodeCreate.rulesStep.undoReset'),
+          handler: (): void => this.restoreRulesSnapshot(previous),
+        },
+      },
+    );
+  }
+
+  private restoreRulesSnapshot(snapshot: RulesSnapshot): void {
+    this.dismissRulesResetToast();
+    this.form.difficulty.set(snapshot.difficulty);
+    this.form.approvalThreshold.set(snapshot.approvalThreshold);
+    this.form.retries.set(snapshot.retries);
+    this.form.aiEvaluator.set(snapshot.aiEvaluator);
+    this.livesMode.set(snapshot.livesMode);
+    this.lastItemEffects = [...snapshot.lastItemEffects];
+    this.form.settings.update(current => ({
+      ...current,
+      scoreRounding: snapshot.settings.scoreRounding,
+      gradingMode: snapshot.settings.gradingMode,
+      itemsAllowed: snapshot.settings.itemsAllowed,
+      allowedItemEffects: [...snapshot.settings.allowedItemEffects],
+      maxItemsPerAttempt: snapshot.settings.maxItemsPerAttempt,
+      timeLimitMinutes: snapshot.settings.timeLimitMinutes,
+      onTimeLimit: snapshot.settings.onTimeLimit,
+      cooldownMinutes: snapshot.settings.cooldownMinutes,
+      retryPenaltyPercent: snapshot.settings.retryPenaltyPercent,
+      countedAttempt: snapshot.settings.countedAttempt,
+      llmAllowed: snapshot.settings.llmAllowed,
+      tutorMode: snapshot.settings.tutorMode,
+    }));
+  }
+
+  private dismissRulesResetToast(): void {
+    if (!this.rulesResetToastId) return;
+    this.toast.dismiss(this.rulesResetToastId);
+    this.rulesResetToastId = null;
   }
 
   /** Resolves the course base XP for a pool challenge difficulty, or null when unknown. */
@@ -1475,11 +1745,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   };
   /** The rules card validates its own fields; the page only needs to know whether it may go on. */
   private readonly rulesCard = viewChild(ChallengeRulesCardComponent);
+  private readonly rulesStep = viewChild(ChallengeRulesStepComponent);
   readonly rulesStepValid = computed(
     () =>
       this.form.rulesValid() &&
       !this.rulesCard()?.hasErrors() &&
-      (!this.ownsChallenge() || !this.itemsMissing()),
+      (!this.ownsChallenge() || !this.itemsMissing()) &&
+      !this.examTimeMissing(),
   );
   /** The Motor refuses items allowed without any effect: at least one has to be chosen. */
   readonly itemsMissing = computed(() => {
@@ -1530,6 +1802,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly hasWindow = signal(true);
   readonly availableFrom = signal(this.openedAt());
   readonly availableUntil = signal('');
+  // TODO(ui-kit#605): drop these field refs once GenericDateTimeField.setDate('') clears its time.
+  private readonly opensField = viewChild('opensField', { read: GenericDateTimeField });
+  private readonly closesField = viewChild('closesField', { read: GenericDateTimeField });
+  private readonly editOpensField = viewChild('editOpensField', { read: GenericDateTimeField });
+  private readonly editClosesField = viewChild('editClosesField', { read: GenericDateTimeField });
   readonly nodeRetries = signal('');
   readonly nodeTimeLimit = signal('');
   readonly nodeDifficulty = signal('');
@@ -1554,10 +1831,20 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly nodeAiRolesReset = signal(false);
   readonly nodeEffects = signal<ItemEffect[]>([...ITEM_EFFECTS]);
   readonly nodeEffectsInherited = signal(true);
+  /**
+   * Effects the picker shows as chosen: the challenge's own while the node inherits, the node's own
+   * list otherwise. The node's list is not cut to what the challenge allows: it may enable items
+   * the challenge locks, for this node only.
+   */
   readonly nodeEffectsAvailable = computed(() => {
+    if (this.nodeEffectsInherited() || this.nodeEffectsReset()) return [...this.itemEffects()];
+    return [...this.nodeEffects()];
+  });
+  /** The node enables items its challenge does not allow: the teacher is told before saving. */
+  readonly nodeWidensItems = computed(() => {
+    if (this.nodeEffectsInherited() || this.nodeEffectsReset()) return false;
     const allowed = new Set(this.itemEffects());
-    if (this.nodeEffectsInherited() || this.nodeEffectsReset()) return [...allowed];
-    return this.nodeEffects().filter(effect => allowed.has(effect));
+    return this.nodeEffects().some(effect => !allowed.has(effect));
   });
   readonly nodeEffectsTouched = signal(false);
   readonly nodeEffectsReset = signal(false);
@@ -1642,7 +1929,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     aiMode?: AiMode;
     agentLevel?: AgentLevel | null;
   } {
-    if (usesAi !== true || this.aiHidden() || this.nodeIsTheoretical()) return {};
+    if (usesAi !== true || this.aiHidden() || this.nodeAiUnavailable() || this.nodeIsTheoretical())
+      return {};
     return nodeAiForTutorMode(this.nodeAiTutorMode() ?? this.challengeTutor());
   }
 
@@ -1797,9 +2085,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** The node goes as an exam: switched on, for a challenge that can have one. */
   readonly examOn = computed(() => this.examMode() && this.examAvailable());
   /** An exam without time per attempt: the roadmap refuses it. */
-  readonly examTimeMissing = computed(
-    () => this.examOn() && !this.form.settings().timeLimitMinutes,
-  );
+  readonly examTimeMissing = computed(() => {
+    if (!this.examOn()) return false;
+    const minutes = this.nodeId()
+      ? this.nodeRuleSettings().timeLimitMinutes
+      : this.form.settings().timeLimitMinutes;
+    return !minutes || minutes <= 0;
+  });
   /** Always shown, so the card keeps its height; «any» only means something with two or more. */
   readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
@@ -2672,6 +2964,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.i18n.lang();
     const t = (key: string): string => this.i18n.t(key);
     const settings = this.form.settings();
+    const rawRetries = this.form.retries().trim();
+    const retries = Number(rawRetries);
+    const retriesValue =
+      rawRetries !== '' && retries === 0 ? t('challengeNodeCreate.rulesStep.retriesNone') : retries;
     return [
       {
         label: t('challengeNodeCreate.review.statThreshold'),
@@ -2679,11 +2975,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         of: `/ ${settings.maxScore}`,
         icon: 'check',
       },
-      {
-        label: t('challengeNodeCreate.review.retries'),
-        value: Number(this.form.retries()),
-        icon: 'heart',
-      },
+      ...(this.livesShown() !== 'NONE'
+        ? [
+            {
+              label: t('challengeNodeCreate.review.retries'),
+              value: retriesValue,
+              icon: 'heart' as const,
+            },
+          ]
+        : []),
       {
         label: t('challengeNodeCreate.review.statXp'),
         value: settings.xp ?? this.defaultXp(),
@@ -2940,7 +3240,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       { label: s('statement'), value: statement || s('noStatement') },
     ];
     const effectiveSettings = withNode ? this.nodeRuleSettings() : settings;
-    const effectiveRetries = withNode ? this.effectiveNodeRetries() : this.form.retries();
+    const rawRetries = withNode ? this.effectiveNodeRetries() : this.form.retries();
+    const trimmedRetries = rawRetries.trim();
+    const effectiveRetries =
+      !withNode && trimmedRetries !== '' && Number(trimmedRetries) === 0
+        ? t('challengeNodeCreate.rulesStep.retriesNone')
+        : rawRetries;
     const effectiveItemsAllowed = withNode ? this.nodeItemsAllowed() : settings.itemsAllowed;
     const effectiveItemsCount = withNode
       ? this.nodeEffectsAvailable().length
@@ -2960,7 +3265,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       ...(readOnly && !this.hasNodeContext()
         ? []
         : [{ label: s('lives'), value: this.livesLabel() }]),
-      { label: r('retries'), value: effectiveRetries },
+      ...(withNode || this.livesShown() !== 'NONE'
+        ? [{ label: r('retries'), value: effectiveRetries }]
+        : []),
       { label: r('timeLimit'), value: reviewTimeLimit(effectiveSettings, t) },
       // A course without AI has no AI rule to review (as «Reglas» does not show it).
       ...(this.aiHidden()
@@ -3056,8 +3363,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly pendingTurnOff = signal(false);
   private openingPractical = false;
   /**
-   * The practical editor handed the challenge back with its content saved: the page goes on to
-   * «Revisión» and saves there by itself, landing on the unit (see the constructor).
+   * The practical editor handed the challenge back with its content saved: the page moves on to
+   * «Revisión» once its preconditions settle and waits for the teacher to confirm there (see the
+   * constructor).
    */
   private readonly finishOnReturn = signal(false);
   readonly errorMessage = signal('');
@@ -3157,6 +3465,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       : 'challengeForm.unsavedLeave.description',
   );
 
+  /** Challenge type pre-selected by the `?type=` query parameter, if valid. */
+  private readonly initialType = computed<ChallengeType>(() => {
+    const type = this.type();
+    return type === 'PRACTICAL' || type === 'THEORETICAL' ? type : ('' as ChallengeType);
+  });
+
   readonly hasUnsavedChanges = computed(() => {
     if (this.isReadOnly()) return false;
     if (this.progress() !== NOTHING_SAVED || this.composer()?.hasUnsavedComposition() === true) {
@@ -3171,9 +3485,26 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         this.existingId() !== (this.node()?.challengeId ?? '')
       );
     }
-    return !!this.form.title().trim() || this.existingId() !== '';
+    return (
+      !!this.form.title().trim() ||
+      !!this.form.description().trim() ||
+      this.form.type() !== this.initialType() ||
+      !this.isDefaultIcon() ||
+      this.examMode() ||
+      this.existingId() !== ''
+    );
   });
   private hydratedNodeId: string | null = null;
+  /** Guards auto-save until `ngOnInit` finishes restoring any stored draft. */
+  private readonly draftHydrated = signal(false);
+  /** Toast id of the restored-draft notice, dismissed on discard, clear or page destroy. */
+  private restoredToastId: string | null = null;
+  /** Toast id of the rules-reset undo notice, dismissed on undo, clear or page destroy. */
+  private rulesResetToastId: string | null = null;
+  /** Pending debounce timer for auto-saving the wizard draft to sessionStorage. */
+  private draftSaveTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Latest draft snapshot queued for debounced persistence to sessionStorage. */
+  private pendingDraft: PageDraft | null = null;
 
   constructor() {
     // A challenge added to a course starts with one attempt: retries are a choice, not a default.
@@ -3199,9 +3530,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       if (!node || !hasEditOrViewNode || this.hydratedNodeId === node.id) return;
       untracked(() => {
         this.hydratedNodeId = node.id;
-        this.source.set(this.stepStart() === 'challenge' ? 'existing' : 'new');
+        // A node that links a challenge is link-only on every entry (edit, change, resume): the
+        // challenge is read from its preview, never mounted in the composer. Only the read-only
+        // detail view loads the challenge itself. An exam node keeps its rules step when it is edited
+        // as a whole (its time per attempt is configured there); «Cambiar desafío» stays link-only.
+        const keepsExamRules = node.type === 'boss' && this.stepStart() !== 'challenge';
+        this.source.set(
+          node.challengeId && !this.isReadOnly() && !keepsExamRules ? 'existing' : 'new',
+        );
         this.existingId.set(node.challengeId ?? this.challengeId() ?? '');
         this.form.type.set(node.type === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL');
+        this.examMode.set(node.type === 'boss');
         this.iconKey.set(node.iconKey ?? ICON_KEYS[0]);
         this.isMandatory.set(node.isMandatory);
         this.nodeRetries.set(node.allowedRetries === undefined ? '' : String(node.allowedRetries));
@@ -3270,6 +3609,25 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         this.form.retries.set(String(version.retries));
         this.form.approvalThreshold.set(String(version.approvalThreshold));
         this.form.loadSettings(version.settings);
+        this.editSnapshot = this.challengeSnapshot();
+        this.initialChallengeEdit.set(this.challengeSnapshot());
+        this.loadedChallengeId.set(id);
+      });
+    });
+    // A linked challenge is read from its preview: its definition is shown, never edited here.
+    effect(() => {
+      const preview = this.existingPreview.value();
+      const id = this.existingId();
+      if (!this.linkOnly() || !id || preview?.challengeId !== id || this.loadedChallengeId() === id)
+        return;
+      untracked(() => {
+        this.form.title.set(preview.title);
+        this.form.description.set(preview.description ?? '');
+        this.form.type.set(preview.type);
+        this.form.difficulty.set(preview.difficulty);
+        this.form.retries.set(String(preview.retries));
+        this.form.approvalThreshold.set(String(preview.approvalThreshold));
+        this.form.loadSettings(preview.settings ?? CREATE_SETTINGS);
         this.editSnapshot = this.challengeSnapshot();
         this.initialChallengeEdit.set(this.challengeSnapshot());
         this.loadedChallengeId.set(id);
@@ -3375,9 +3733,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         });
       }
     });
-    // Handed back with its content saved, the challenge needs nothing more from the teacher: the
-    // page saves as «Guardar» on «Revisión» would, once it has read the map, the course's AI and
-    // the repository. A repository not ready, or a step that lacks a value, leaves the page open.
+    // Handed back with its content saved, the page advances to «Revisión» once it has read the
+    // map, the course's AI and the repository, and waits for the teacher to confirm (it never
+    // publishes or submits on its own). A repository not ready leaves the page on «Contenido».
     effect(() => {
       if (!this.finishOnReturn() || this.loading() || this.aiPermission() === 'checking') return;
       const generation = this.practicalGeneration();
@@ -3386,8 +3744,37 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         this.finishOnReturn.set(false);
         if (generation !== 'ready' || !this.unit()) return;
         this.next();
-        if (this.step() === 'review') this.submit();
       });
+    });
+    this.destroyRef.onDestroy(() => {
+      this.cancelScheduledDraftSave();
+      this.dismissRestoredToast();
+      this.dismissRulesResetToast();
+    });
+    // Persist the new-challenge wizard automatically so reloading steps 1–3 never loses work.
+    effect(() => {
+      if (
+        !this.draftHydrated() ||
+        this.nodeId() ||
+        this.recoveryIsGuided() ||
+        this.leaveConfirmed
+      ) {
+        return;
+      }
+      if (!this.hasUnsavedChanges()) {
+        untracked(() => {
+          this.cancelScheduledDraftSave();
+          try {
+            sessionStorage.removeItem(this.draftKey());
+            sessionStorage.removeItem(this.reloadMarkerKey());
+          } catch {
+            // Nothing kept: nothing to clear.
+          }
+        });
+        return;
+      }
+      const draft = this.buildDraft();
+      untracked(() => this.scheduleDraftSave(draft));
     });
   }
 
@@ -3406,9 +3793,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   /**
    * Handed back by the practical editor: the page opens «Contenido» as the teacher left it or, when
-   * the editor saved the content, goes on and saves by itself.
+   * the editor saved the content, moves on to «Revisión» so the teacher can review and confirm.
    */
   ngOnInit(): void {
+    this.draftHydrated.set(false);
     if (this.isReadOnly()) {
       const challengeId = this.challengeId();
       if (challengeId) this.existingId.set(challengeId);
@@ -3428,32 +3816,65 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         this.step.set('content');
       }
     }
-    const type = this.type();
-    if (type === 'PRACTICAL' || type === 'THEORETICAL') this.form.type.set(type);
+    const initialType = this.initialType();
+    if (initialType) this.form.type.set(initialType);
     const prerequisiteId = this.prerequisiteId();
     if (prerequisiteId) this.prerequisiteIds.set([prerequisiteId]);
     if (this.nodeId() && this.resume() === RESUME_CONTENT) {
       this.step.set('content');
+      this.draftHydrated.set(true);
       return;
     }
     if (this.nodeId() && this.stepStart() === 'challenge') this.step.set('challenge');
-    if (this.resume() !== RESUME_CONTENT) return;
+    if (this.nodeId()) {
+      this.draftHydrated.set(true);
+      return;
+    }
+    const resumesContent = this.resume() === RESUME_CONTENT;
+    if (!resumesContent && this.recoveryIsGuided()) {
+      this.draftHydrated.set(true);
+      return;
+    }
     const draft = this.readDraft();
-    if (!draft) return;
-    this.restoreDraft(draft);
+    if (!draft) {
+      this.draftHydrated.set(true);
+      return;
+    }
+    if (resumesContent) {
+      this.clearReloadMarker();
+      this.restoreDraft(draft, 'content');
+      const challenge = this.progress().challenge;
+      if (challenge) {
+        const handBackSaved = this.takeSavedHandBack(challenge.id);
+        // The editor also leaves a tab marker: a browser back or a reload has no history state.
+        const saved = handBackSaved || isPracticalContentSaved(challenge.id);
+        if (saved) {
+          // Kept in the draft: a reload of «Contenido» must not lose that the editor saved it.
+          this.progress.update(progress => ({ ...progress, contentSaved: true }));
+          this.writeDraft();
+        }
+        this.finishOnReturn.set(handBackSaved);
+      }
+      this.checkPracticalGeneration();
+      this.draftHydrated.set(true);
+      return;
+    }
+    if (!this.consumeReloadMarker()) {
+      this.clearDraft();
+      this.draftHydrated.set(true);
+      return;
+    }
+    this.restoreDraft(draft, draft.step ?? 'challenge');
     const challenge = this.progress().challenge;
     if (challenge) {
-      const handBackSaved = this.takeSavedHandBack(challenge.id);
-      // The editor also leaves a tab marker: a browser back or a reload has no history state.
-      const saved = handBackSaved || isPracticalContentSaved(challenge.id);
-      if (saved) {
-        // Kept in the draft: a reload of «Contenido» must not lose that the editor saved it.
+      if (!this.progress().contentSaved && isPracticalContentSaved(challenge.id)) {
         this.progress.update(progress => ({ ...progress, contentSaved: true }));
         this.writeDraft();
       }
-      this.finishOnReturn.set(handBackSaved);
+      if (challenge.type === 'PRACTICAL') this.checkPracticalGeneration();
     }
-    this.checkPracticalGeneration();
+    this.showRestoredDraftNotice();
+    this.draftHydrated.set(true);
   }
 
   /**
@@ -3529,6 +3950,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.fail(this.i18n.t('challengeNodeCreate.errors.draftFailed'));
       return;
     }
+    this.clearReloadMarker();
     const resumeUrl = this.markCurrentEntryForResume();
     const context: ChallengeAuthoringContext = {
       origin: 'course',
@@ -3564,7 +3986,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** This page's own address, asking it to reopen «Contenido» from its draft. */
   private resumeUrl(): string {
     const tree = this.router.parseUrl(this.router.url);
-    tree.queryParams = { ...tree.queryParams, resume: RESUME_CONTENT };
+    const { editedChallenge: _edited, ...queryParams } = tree.queryParams;
+    const returnUrl = safeReturnUrl(this.returnUrl() ?? null);
+    tree.queryParams = {
+      ...queryParams,
+      ...(returnUrl ? { returnUrl } : {}),
+      resume: RESUME_CONTENT,
+    };
     return this.router.serializeUrl(tree);
   }
 
@@ -3588,9 +4016,39 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     return `challenge-node-create:${this.cohortId()}:${this.nodeUnitId() ?? ''}:${flow}`;
   }
 
-  /** Keeps the whole page in the browser session; false when the browser refuses to. */
-  private writeDraft(): boolean {
-    const draft: PageDraft = {
+  /** Session key flagging that this specific wizard route unloaded via browser reload. */
+  private reloadMarkerKey(): string {
+    return `${this.draftKey()}:reload`;
+  }
+
+  /** Removes any route-scoped reload marker left by a cancelled `beforeunload`. */
+  private clearReloadMarker(): void {
+    try {
+      sessionStorage.removeItem(this.reloadMarkerKey());
+    } catch {
+      // Ignore storage errors when clearing the reload marker.
+    }
+  }
+
+  /**
+   * Consumes the route-scoped reload marker written during `beforeunload`.
+   * Returns `true` only when this wizard route itself was reloaded, preventing
+   * an unrelated F5 elsewhere in the SPA from reviving a stale draft.
+   */
+  protected consumeReloadMarker(): boolean {
+    try {
+      const key = this.reloadMarkerKey();
+      const raw = sessionStorage.getItem(key);
+      sessionStorage.removeItem(key);
+      return raw === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  /** Captures the current wizard state into a serializable draft snapshot. */
+  private buildDraft(): PageDraft {
+    return {
       title: this.form.title(),
       description: this.form.description(),
       type: this.form.type(),
@@ -3608,7 +4066,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       hasWindow: this.hasWindow(),
       availableFrom: this.availableFrom(),
       availableUntil: this.availableUntil(),
-      isMandatory: this.mandatoryEffective(),
+      isMandatory: this.isMandatory(),
       publishVisible: this.publishVisible(),
       livesMode: this.livesMode(),
       prerequisiteIds: this.prerequisiteIds(),
@@ -3618,7 +4076,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       reached: this.reached(),
       progress: this.progress(),
       openedAt: this.openedAt(),
+      step: this.step(),
+      prerequisitesWanted: this.prerequisitesWanted(),
+      source: this.source(),
+      existingId: this.existingId(),
     };
+  }
+
+  private persistDraft(draft: PageDraft): boolean {
     try {
       sessionStorage.setItem(this.draftKey(), JSON.stringify(draft));
       return true;
@@ -3627,59 +4092,203 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     }
   }
 
+  private scheduleDraftSave(draft: PageDraft): void {
+    this.pendingDraft = draft;
+    if (this.draftSaveTimer !== null) {
+      clearTimeout(this.draftSaveTimer);
+    }
+    this.draftSaveTimer = setTimeout(() => {
+      this.draftSaveTimer = null;
+      const toSave = this.pendingDraft;
+      this.pendingDraft = null;
+      if (!toSave || this.leaveConfirmed) return;
+      this.persistDraft(toSave);
+    }, DRAFT_AUTOSAVE_DEBOUNCE_MS);
+  }
+
+  private cancelScheduledDraftSave(): void {
+    if (this.draftSaveTimer !== null) {
+      clearTimeout(this.draftSaveTimer);
+      this.draftSaveTimer = null;
+    }
+    this.pendingDraft = null;
+  }
+
+  /** Keeps the whole page in the browser session; false when the browser refuses to. */
+  private writeDraft(): boolean {
+    this.cancelScheduledDraftSave();
+    return this.persistDraft(this.buildDraft());
+  }
+
   private readDraft(): PageDraft | null {
     try {
       const raw = sessionStorage.getItem(this.draftKey());
-      return raw ? (JSON.parse(raw) as PageDraft) : null;
+      if (!raw) return null;
+      const parsed: unknown = JSON.parse(raw);
+      return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+        ? (parsed as PageDraft)
+        : null;
     } catch {
       return null;
     }
   }
 
   private clearDraft(): void {
+    this.cancelScheduledDraftSave();
+    this.dismissRestoredToast();
+    this.dismissRulesResetToast();
     try {
       sessionStorage.removeItem(this.draftKey());
+      sessionStorage.removeItem(this.reloadMarkerKey());
     } catch {
       // Nothing kept: nothing to clear.
     }
   }
 
-  private restoreDraft(draft: PageDraft): void {
-    this.form.title.set(draft.title);
-    this.form.description.set(draft.description);
-    this.form.type.set(draft.type);
-    this.form.difficulty.set(draft.difficulty);
-    this.form.retries.set(draft.retries);
-    this.form.approvalThreshold.set(draft.approvalThreshold);
+  private restoreDraft(draft: PageDraft, targetStep?: ChallengeNodeStep): void {
+    const createsNode = !this.nodeId() && this.recoveryOnly() !== '1';
+    if (createsNode) {
+      if (draft.source === 'existing' || !this.permissions.can('authorChallenges')) {
+        this.source.set('existing');
+        this.existingId.set(draft.existingId ?? '');
+      } else if (draft.source === 'new') {
+        this.source.set('new');
+        this.existingId.set('');
+      }
+    }
+    this.form.title.set(draft.title ?? '');
+    this.form.description.set(draft.description ?? '');
+    this.form.type.set(draft.type ?? ('' as ChallengeType));
+    this.form.difficulty.set(draft.difficulty ?? NEW_CHALLENGE_DEFAULTS.difficulty);
+    this.form.retries.set(draft.retries ?? NEW_CHALLENGE_DEFAULTS.retries);
+    this.form.approvalThreshold.set(
+      draft.approvalThreshold ?? NEW_CHALLENGE_DEFAULTS.approvalThreshold,
+    );
     this.form.loadSettings(draft.settings);
-    this.form.practicalType.set(draft.practicalType);
-    this.form.aiEvaluator.set(draft.aiEvaluator);
+    this.form.practicalType.set(
+      draft.practicalType ?? PracticalChallengeType.AlgorithmsWithAutomaticTests,
+    );
+    this.form.aiEvaluator.set(draft.aiEvaluator ?? false);
     this.form.ideTutorialChosen.set(draft.ideTutorial === true);
-    this.form.selection.replace(draft.technologies);
+    this.form.selection.replace(draft.technologies ?? []);
     if (draft.executionFunction) this.form.selection.chooseFunction(draft.executionFunction);
     this.form.selection.chooseStack(draft.stackId ?? null);
-    this.iconKey.set(draft.iconKey);
+    this.iconKey.set(ICON_KEYS.includes(draft.iconKey) ? draft.iconKey : ICON_KEYS[0]);
     if (draft.openedAt) this.openedAt.set(draft.openedAt);
-    this.hasWindow.set(draft.hasWindow);
-    this.availableFrom.set(draft.availableFrom);
-    this.availableUntil.set(draft.availableUntil);
-    this.isMandatory.set(draft.isMandatory);
-    this.publishVisible.set(draft.publishVisible);
+    this.hasWindow.set(draft.hasWindow ?? true);
+    if (draft.availableFrom !== undefined) this.availableFrom.set(draft.availableFrom);
+    if (draft.availableUntil !== undefined) this.availableUntil.set(draft.availableUntil);
+    this.isMandatory.set(draft.isMandatory ?? true);
+    this.publishVisible.set(draft.publishVisible ?? true);
     // A draft of a new node saved before recovery nodes became system-managed may still ask for
     // one. A draft of an existing node keeps its policy: the node may not be loaded yet here.
-    const createsNode = !this.nodeId() && this.recoveryOnly() !== '1';
     this.livesMode.set(
-      draft.livesMode === 'RECOVERY' && createsNode ? 'STANDARD' : draft.livesMode,
+      draft.livesMode === 'RECOVERY' && createsNode ? 'STANDARD' : (draft.livesMode ?? 'STANDARD'),
     );
-    this.prerequisiteIds.set(draft.prerequisiteIds);
-    this.prerequisiteMode.set(draft.prerequisiteMode);
+    const prerequisiteIds = draft.prerequisiteIds ?? [];
+    this.prerequisiteIds.set(prerequisiteIds);
+    this.prerequisiteMode.set(draft.prerequisiteMode === 'OR' ? 'OR' : 'AND');
+    this.prerequisitesWanted.set(draft.prerequisitesWanted ?? prerequisiteIds.length > 0);
     this.examMode.set(false);
-    this.lastItemEffects = draft.lastItemEffects;
+    this.lastItemEffects = draft.lastItemEffects ?? [];
     // Through the same path as the switch, so a restored exam also empties the node's own items.
     if (draft.examMode) this.setExamMode(true);
-    this.reached.set(Math.max(draft.reached, Math.max(0, this.wizardSteps().indexOf('content'))));
-    this.progress.set(draft.progress);
-    this.step.set('content');
+    this.progress.set(hasAnyProgress(draft.progress) ? draft.progress : NOTHING_SAVED);
+    const steps = this.wizardSteps();
+    const requestedStep = targetStep ?? draft.step;
+    const nextStep =
+      requestedStep && steps.includes(requestedStep) && !this.skipped(requestedStep)
+        ? requestedStep
+        : 'challenge';
+    const nextIndex = Math.max(0, steps.indexOf(nextStep));
+    const draftReached = Number.isFinite(draft.reached)
+      ? Math.max(0, Math.min(draft.reached, steps.length - 1))
+      : 0;
+    this.reached.set(Math.max(draftReached, nextIndex));
+    this.step.set(nextStep);
+  }
+
+  /** Shows a neutral toast letting the teacher keep the restored draft or start over. */
+  private showRestoredDraftNotice(): void {
+    this.dismissRestoredToast();
+    const canDiscardSilently = !hasAnyProgress(this.progress());
+    this.restoredToastId = this.toast.show(
+      'neutral',
+      this.i18n.t('challengeNodeCreate.draftRestored.message'),
+      undefined,
+      {
+        duration: RESTORED_DRAFT_TOAST_DURATION_MS,
+        ...(canDiscardSilently
+          ? {
+              action: {
+                label: this.i18n.t('challengeNodeCreate.draftRestored.discard'),
+                handler: (): void => this.discardRestoredDraft(),
+              },
+            }
+          : {}),
+        dedupeKey: RESTORED_DRAFT_TOAST_KEY,
+      },
+    );
+  }
+
+  private dismissRestoredToast(): void {
+    if (!this.restoredToastId) return;
+    this.toast.dismiss(this.restoredToastId);
+    this.restoredToastId = null;
+  }
+
+  /** Discards the restored draft from session storage and resets the wizard to an empty step 1. */
+  discardRestoredDraft(): void {
+    if (this.saving()) return;
+    this.clearDraft();
+    this.leaveConfirmed = false;
+    this.openingPractical = false;
+    this.awaitingContent = false;
+    this.pendingNavigation.set(null);
+    this.finishOnReturn.set(false);
+    this.practicalGeneration.set('idle');
+    this.progress.set(NOTHING_SAVED);
+    this.errorMessage.set('');
+    this.triedStep.set(null);
+    this.source.set(this.permissions.can('authorChallenges') ? 'new' : 'existing');
+    this.existingId.set('');
+    this.loadedChallengeId.set('');
+    this.newDraftSnapshot = null;
+    this.ruleScope.set('node');
+    this.generalEdited.set(false);
+    this.form.title.set('');
+    this.form.description.set('');
+    this.form.type.set(this.initialType());
+    this.form.difficulty.set(NEW_CHALLENGE_DEFAULTS.difficulty);
+    this.form.retries.set(NEW_CHALLENGE_DEFAULTS.retries);
+    this.form.approvalThreshold.set(NEW_CHALLENGE_DEFAULTS.approvalThreshold);
+    this.form.loadSettings(CREATE_SETTINGS);
+    this.form.practicalType.set(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+    this.form.aiEvaluator.set(false);
+    this.form.ideTutorialChosen.set(false);
+    this.form.hasSubmitted.set(false);
+    this.form.refused.set({});
+    this.form.pendingType.set(null);
+    this.form.selection.replace([]);
+    this.form.selection.chooseStack(null);
+    this.iconKey.set(ICON_KEYS[0]);
+    const now = dateTimeFieldValue();
+    this.openedAt.set(now);
+    this.hasWindow.set(true);
+    this.availableFrom.set(now);
+    this.availableUntil.set(dateTimeFieldValue(new Date(), 7));
+    this.isMandatory.set(true);
+    this.publishVisible.set(true);
+    this.livesMode.set('STANDARD');
+    this.prerequisiteIds.set([]);
+    this.prerequisiteMode.set('AND');
+    this.prerequisitesWanted.set(false);
+    this.prerequisitesOpen.set(true);
+    this.lastPrerequisiteIds = [];
+    this.examMode.set(false);
+    this.lastItemEffects = [];
+    this.reached.set(0);
+    this.step.set('challenge');
   }
 
   /**
@@ -3714,8 +4323,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   setNodeItemEffects(effects: ItemEffect[]): void {
     // An exam allows no items on the node either.
     if (this.isReadOnly() || this.examOn()) return;
-    const allowed = new Set(this.itemEffects());
-    this.nodeEffects.set(effects.filter(effect => allowed.has(effect)));
+    this.nodeEffects.set([...effects]);
     this.nodeEffectsTouched.set(true);
     this.nodeEffectsReset.set(false);
     this.nodeEffectsInherited.set(false);
@@ -3726,7 +4334,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     if (value === 'off') this.setNodeItemEffects([]);
     else
       this.setNodeItemEffects(
-        this.nodeEffectsAvailable().length ? this.nodeEffectsAvailable() : this.itemEffects(),
+        this.nodeEffectsAvailable().length ? this.nodeEffectsAvailable() : [...ITEM_EFFECTS],
       );
   }
 
@@ -3866,6 +4474,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   setSource(value: string): void {
     if (
+      this.saving() ||
       this.isReadOnly() ||
       this.identityLocked() ||
       ((value === 'replacement' || !this.nodeId()) &&
@@ -3877,6 +4486,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       value === 'existing' ? 'existing' : value === 'replacement' ? 'replacement' : 'new';
     if (source === 'new' && this.nodeId()) this.existingId.set(this.node()?.challengeId ?? '');
     if (source === 'replacement') this.existingId.set('');
+    if (source !== 'existing') {
+      this.copyStatus.set('idle');
+      this.copyDestinationId.set(null);
+      this.copiedFromId.set(null);
+    }
     this.source.set(source);
     this.ruleScope.set('node');
     this.generalEdited.set(false);
@@ -3942,7 +4556,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   /** Chooses the existing challenge; once the node is saved with one, it stays. */
   chooseExisting(id: string): void {
-    if (this.isReadOnly() || this.identityLocked()) return;
+    if (this.isReadOnly() || this.saving() || this.identityLocked()) return;
+    // Another challenge is another copy: the copy of the previous pick is not reused.
+    if (id !== this.copiedFromId()) {
+      this.copyStatus.set('idle');
+      this.copyDestinationId.set(null);
+      this.copiedFromId.set(null);
+    }
     this.existingId.set(id);
     const challenge = this.poolItems().find(item => item.challengeId === id);
     if (challenge) this.form.type.set(challenge.type);
@@ -4159,8 +4779,29 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.availableUntil.set('');
       this.hasWindow.set(true);
     }
-    (end === 'from' ? this.availableFrom : this.availableUntil).set(value);
+    this.setWindowBound(end, value, end === 'from' ? this.opensField() : this.closesField());
     if (!this.availableFrom() && !this.availableUntil()) this.hasWindow.set(false);
+  }
+
+  /** Updates one availability bound in the non-wizard course view (edit mode or reused challenge). */
+  setEditWindowDate(end: 'from' | 'until', value: string): void {
+    this.setWindowBound(
+      end,
+      value,
+      end === 'from' ? this.editOpensField() : this.editClosesField(),
+    );
+  }
+
+  private setWindowBound(
+    end: 'from' | 'until',
+    value: string,
+    field: GenericDateTimeField | undefined,
+  ): void {
+    (end === 'from' ? this.availableFrom : this.availableUntil).set(value);
+    // TODO(ui-kit#605): GenericDateTimeField.setDate('') clears value without clearing time.
+    if (value === '' && field?.date() === '' && field.time() !== '') {
+      field.clear();
+    }
   }
 
   setIconKey(value: string): void {
@@ -4229,6 +4870,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       : error;
   });
 
+  /** Field error on the time limit select when an exam lacks a time per attempt. */
+  readonly rulesTimeLimitError = computed(() => {
+    this.i18n.lang();
+    if (this.editChallengeLoading() || !this.examTimeMissing()) return '';
+    if (this.rulesInWizard() && this.triedStep() !== 'rules') return '';
+    return this.i18n.t('challengeNodeCreate.course.examTimeMissing');
+  });
+
   /** What to fix on the wizard's «Reglas» before going on, beside «Siguiente» (Figma 2.4b). */
   readonly rulesMissingHint = computed(() => {
     this.i18n.lang();
@@ -4238,6 +4887,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       return this.i18n.t('challengeNodeCreate.rulesStep.missing.threshold');
     }
     if (this.itemsMissing()) return this.i18n.t('challengeNodeCreate.rulesStep.missing.items');
+    if (this.examTimeMissing())
+      return this.i18n.t('challengeNodeCreate.rulesStep.missing.examTime');
     return this.i18n.t('challengeNodeCreate.rulesStep.missing.other');
   });
 
@@ -4245,6 +4896,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   goTo(index: number): void {
     const target = this.wizardSteps()[index];
     if (!target || (!this.nodeId() && !this.isReadOnly() && index > this.reached())) return;
+    this.dismissRestoredToast();
     this.show(target);
   }
 
@@ -4268,6 +4920,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     let index = this.stepIndex() + 1;
     if (index >= steps.length) return;
     while (index < steps.length - 1 && this.skipped(steps[index])) index += 1;
+    this.dismissRestoredToast();
     this.reached.update(reached => Math.max(reached, index));
     this.show(steps[index]);
   }
@@ -4332,7 +4985,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       return true;
     }
     const composer = this.composer();
+    // A linked challenge is not read for editing and nothing of its own is saved here: only the
+    // node is, so neither its definition nor its quiz has to be loaded.
+    const linked = this.linkOnly();
     const general =
+      !linked &&
       this.generalEdited() &&
       this.source() !== 'replacement' &&
       this.challengeSnapshot() !== this.editSnapshot &&
@@ -4344,7 +5001,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.blockEdit('challenge', this.i18n.t('challengeNodeCreate.errors.editNotLoaded'));
       return true;
     }
-    if (this.form.type() === 'THEORETICAL' && composer?.hasUnsavedComposition()) {
+    if (!linked && this.form.type() === 'THEORETICAL' && composer?.hasUnsavedComposition()) {
       if (composer.editLoad() !== 'ready') {
         this.blockEdit('content', this.i18n.t('challengeNodeCreate.errors.editNotLoaded'));
         return true;
@@ -4375,6 +5032,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.saveChallenge();
       return;
     }
+    // Asked before the copy: coming back from it saves as confirmed, so the dialog would be skipped.
     if (
       !confirmed &&
       !this.publishVisible() &&
@@ -4384,8 +5042,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.pendingTurnOff.set(true);
       return;
     }
+    // A linked challenge reaches this course as its copy: the node points at the copy, never the source.
+    if (this.needsCopy()) {
+      this.copyLinkedChallenge();
+      return;
+    }
     if (
       !generalSaved &&
+      !this.linkOnly() &&
       !!this.nodeId() &&
       this.source() !== 'replacement' &&
       this.generalEdited() &&
@@ -4430,20 +5094,25 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         });
       return;
     }
-    const changedChallenge = this.existingId() !== current.challengeId;
+    const linkedChallengeId = this.linkedChallengeId();
+    const changedChallenge = linkedChallengeId !== current.challengeId;
     // A locked node sends no AI field, so saving its other rules never reaches the AI endpoint.
     const aiLocked = this.nodeAiLocked();
     const usesAi = aiLocked ? undefined : this.editedUsesAi();
     const result: EditorResult = {
       title: changedChallenge ? this.nodeName() : current.name,
       description: current.description ?? '',
-      nodeType: changedChallenge
-        ? this.form.type() === 'PRACTICAL'
-          ? 'practical-challenge'
-          : 'theoretical-challenge'
-        : current.type,
+      nodeType: this.examOn()
+        ? 'boss'
+        : changedChallenge || (current.type === 'boss' && this.examAvailable())
+          ? this.form.type() === 'PRACTICAL'
+            ? 'practical-challenge'
+            : 'theoretical-challenge'
+          : current.type,
       challengeId:
-        this.source() === 'replacement' ? this.progress().challenge?.id : this.existingId(),
+        this.source() === 'replacement'
+          ? this.progress().challenge?.id
+          : (linkedChallengeId ?? this.existingId()),
       iconKey: this.iconKey(),
       isMandatory: this.mandatoryEffective(),
       livesPolicy: this.livesPolicy(),
@@ -4452,7 +5121,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       availableFrom: this.hasWindow() ? localDateTimeToIso(this.availableFrom()) : undefined,
       availableUntil: this.hasWindow() ? localDateTimeToIso(this.availableUntil()) : undefined,
       allowedRetries: this.nodeRetries() === '' ? null : Number(this.nodeRetries()),
-      timeLimitMinutes: this.nodeTimeLimit() === '' ? null : Number(this.nodeTimeLimit()),
+      timeLimitMinutes:
+        this.nodeTimeLimit() === ''
+          ? this.examOn()
+            ? this.form.settings().timeLimitMinutes
+            : null
+          : Number(this.nodeTimeLimit()),
       usesAi,
       // How the AI helps travels with the flag; only a node that uses it carries a mode. Left out
       // when nothing was asked (the course hides the AI), so the node keeps the mode it has.
@@ -4475,7 +5149,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       { ...editedNodeFromEditor(result, current), replaceBoundaries: true },
       result,
       () => {
-        if (this.source() === 'replacement' || changedChallenge) {
+        if (this.source() === 'replacement' || changedChallenge || this.linkOnly()) {
           this.finishEditedNode();
         } else if (this.generalEdited() && !generalSaved) {
           this.saveEditedChallenge();
@@ -4509,7 +5183,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * flag is left out (unchanged), and `false` or inherit still travel.
    */
   private contractSafeUsesAi<T extends boolean | null | undefined>(usesAi: T): T | undefined {
-    return usesAi === true && this.nodeIsTheoretical() ? undefined : usesAi;
+    return usesAi === true && (this.nodeIsTheoretical() || this.nodeAiUnavailable())
+      ? undefined
+      : usesAi;
   }
 
   private contractSafeUsesAiToSend(): { usesAi?: true } {
@@ -4531,6 +5207,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   private saveEditedChallenge(): void {
     if (this.isReadOnly()) return;
+    // A linked challenge is not edited here: its definition belongs to its own editor.
+    if (this.linkOnly()) {
+      this.finishEditedNode();
+      return;
+    }
     const version = this.loadedVersion();
     const id = this.existingId();
     if (
@@ -4579,6 +5260,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   private saveEditedQuiz(): void {
+    // A linked challenge keeps its quiz: this page only copies it and configures the node.
+    if (this.linkOnly()) {
+      this.finishEditedNode();
+      return;
+    }
     if (
       this.openingPractical ||
       (this.form.type() === 'PRACTICAL' &&
@@ -4616,6 +5302,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   editPracticalContent(): void {
     if (this.isReadOnly() || this.saving()) return;
+    // The practical editor of a linked challenge is not opened: the copy and its node already exist.
+    if (this.linkOnly()) {
+      this.saveEditedNode();
+      return;
+    }
     this.openingPractical = true;
     const invalid = this.firstInvalidStep();
     if (invalid) {
@@ -4634,6 +5325,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private openExistingPractical(): void {
     this.openingPractical = false;
     this.leaveConfirmed = true;
+    const resumeUrl = this.markCurrentEntryForResume();
     // The node is saved: the practical editor opens next, so the success is said here.
     this.toast.success(this.i18n.t('roadmapStore.nodeSaved'));
     void this.router
@@ -4641,7 +5333,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         queryParams: {
           origin: 'course',
           courseCohortId: this.cohortId(),
-          returnUrl: this.resumeUrl(),
+          returnUrl: resumeUrl,
           returnTo: 'content',
           nodeUnitId: this.unit()?.id,
           ...(this.evaluatorSeededFor() === this.existingId()
@@ -4655,63 +5347,161 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       .finally(() => this.saving.set(false));
   }
 
-  /** Leaves the edit once everything is saved: the one success message of the flow goes here. */
+  /**
+   * Whether the edit that just ended changed a practical challenge that was already published: its new revision
+   * is frozen then, so new attempts and the retest of the submitted ones use it. There is no publish step for the
+   * professor: the challenge is published since it was created.
+   */
+  private editedPublishedPractical(): boolean {
+    const catalog = this.editCatalog.value();
+    const id = this.existingId();
+    return (
+      !!id &&
+      this.source() !== 'replacement' &&
+      this.node()?.challengeId === id &&
+      catalog?.id === id &&
+      catalog.type === 'PRACTICAL' &&
+      catalog.status === 'PUBLISHED'
+    );
+  }
+
+  /** Ends the edit once everything is saved; a published practical challenge publishes its new revision first. */
   private finishEditedNode(): void {
     this.leaveConfirmed = true;
+    // The editor freezes by itself when it is left without the hand-back (browser back): never twice.
+    if (this.editedPublishedPractical() && !isPracticalRevisionFrozen(this.existingId())) {
+      this.publishingRevisionOf.set(this.existingId());
+      return;
+    }
+    this.leaveEditedNode();
+  }
+
+  /** The revision was frozen here: the editor must not freeze it again on a later exit. */
+  protected markRevisionFrozen(challengeId: string): void {
+    markPracticalRevisionFrozen(challengeId);
+  }
+
+  /**
+   * Leaves the editor once the new revision is published, or when there is none to publish: the one success
+   * message of the flow goes here.
+   */
+  protected leaveEditedNode(): void {
+    this.publishingRevisionOf.set('');
     this.toast.success(this.i18n.t('roadmapStore.nodeSaved'));
     const tree = this.router.parseUrl(this.exitUrl());
     tree.queryParams = { ...tree.queryParams, select: this.nodeId() };
     void this.router.navigateByUrl(tree).finally(() => this.saving.set(false));
   }
 
+  // ---- 1c. The copy of a linked challenge into this course (F-06).
+  /**
+   * Copies the picked challenge into this cohort and, once the Motor completes it, creates or
+   * updates the node with the copy. The source challenge is never linked: the copy is.
+   */
+  private copyLinkedChallenge(): void {
+    // A copy completed for this pick already: the node uses it instead of copying again.
+    if (this.copyApplied()) {
+      this.continueAfterCopy();
+      return;
+    }
+    const sourceId = this.existingId();
+    const cohortId = this.cohortId();
+    if (!sourceId || !cohortId) {
+      this.fail(this.i18n.t('challengeNodeCreate.errors.copyFailed'));
+      return;
+    }
+    const intent = `${sourceId}|${cohortId}`;
+    const key = this.copyKeys.get(intent) ?? generateUuidV4();
+    this.copyKeys.set(intent, key);
+    this.saving.set(true);
+    this.errorMessage.set('');
+    this.copyStatus.set('pending');
+    this.copies
+      .copyToCohort(sourceId, cohortId, key)
+      .pipe(
+        switchMap(operation => this.settledCopy(operation)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: operation => this.onCopyOperation(operation),
+        error: (error: unknown) => this.onCopyFailure(error),
+      });
+  }
+
+  /** Waits for a `PENDING` copy, asking the Motor for its state; a finished one passes through. */
+  private settledCopy(
+    operation: ChallengeCopyOperation,
+  ): Observable<ChallengeCopyOperation | null> {
+    if (operation.status !== 'PENDING') return of(operation);
+    return timer(COPY_POLL_MS, COPY_POLL_MS).pipe(
+      switchMap(() => this.copies.copyOperation(operation.operationId)),
+      take(COPY_POLL_LIMIT),
+      takeWhile(polled => polled.status === 'PENDING', true),
+      filter(polled => polled.status !== 'PENDING'),
+      take(1),
+      defaultIfEmpty(null),
+    );
+  }
+
+  /** A completed copy becomes the challenge of the node; a failed one leaves the page open. */
+  private onCopyOperation(operation: ChallengeCopyOperation | null): void {
+    if (!operation) {
+      this.copyStatus.set('failed');
+      this.fail(this.i18n.t('challengeNodeCreate.errors.copyStillPending'));
+      return;
+    }
+    if (operation.status === 'FAILED') {
+      // A failed operation is final: the next try is a new copy with a fresh key.
+      this.copyKeys.delete(`${operation.sourceChallengeId}|${operation.destinationCourseCohortId}`);
+      this.copyStatus.set('failed');
+      this.fail(this.copyFailureOf(operation.error));
+      return;
+    }
+    if (operation.status !== 'COMPLETED' || !operation.destinationId) {
+      this.copyStatus.set('failed');
+      this.fail(this.i18n.t('challengeNodeCreate.errors.copyFailed'));
+      return;
+    }
+    // A replay (`200`) answers the same copy: it is a success, and the key is no longer needed.
+    this.copyKeys.delete(`${operation.sourceChallengeId}|${operation.destinationCourseCohortId}`);
+    this.copyStatus.set('completed');
+    this.copyDestinationId.set(operation.destinationId);
+    this.copiedFromId.set(operation.sourceChallengeId);
+    this.continueAfterCopy();
+  }
+
+  /** With the copy ready, the node is created or updated to link it. */
+  private continueAfterCopy(): void {
+    if (this.nodeId()) this.saveEditedNode(true);
+    else this.saveNode();
+  }
+
+  private onCopyFailure(error: unknown): void {
+    this.copyStatus.set('failed');
+    this.fail(this.copyFailureOf(error));
+  }
+
+  /**
+   * Why the copy failed, in the person's words. A `403` and a `503` are the two answers the
+   * contract names: the first is an assignment the cohort is missing, the second a service to
+   * retry. Any other failure keeps its own generic sentence, without the backend detail.
+   */
+  private copyFailureOf(cause: unknown): string {
+    const status = httpStatusOf(cause);
+    if (status === 403) return this.i18n.t('challengeNodeCreate.errors.copyForbidden');
+    if (status === 503) return this.i18n.t('challengeNodeCreate.errors.copyUnavailable');
+    return this.i18n.t('challengeNodeCreate.errors.copyFailed');
+  }
+
   private saveChallenge(): void {
     if (this.isReadOnly()) return;
+    // A linked challenge is never edited here: it is copied into this course and linked.
+    if (this.source() === 'existing') {
+      this.copyLinkedChallenge();
+      return;
+    }
     const saved = this.progress().challenge;
-    if (this.source() === 'existing' || saved) {
-      if (
-        this.source() === 'existing' &&
-        this.generalEdited() &&
-        this.challengeSnapshot() !== this.editSnapshot
-      ) {
-        const version = this.loadedVersion();
-        if (
-          !version ||
-          this.editChallengeLoading() ||
-          this.editChallengeFailed() ||
-          this.loadedChallengeId() !== this.existingId()
-        ) {
-          this.fail(this.i18n.t('challengeNodeCreate.errors.contentFailed'));
-          return;
-        }
-        this.challenges
-          .updateChallenge(
-            this.existingId(),
-            {
-              title: this.form.title(),
-              description: this.form.description(),
-              difficulty: this.form.difficulty(),
-              retries: Number(this.form.retries()),
-              approvalThreshold: Number(this.form.approvalThreshold()),
-              dueDate: version.dueDate ?? null,
-              opensAt: this.editOpening.value()?.opensAt ?? null,
-              settings: this.form.settings(),
-              baseVersion: version.versionNumber,
-            },
-            { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
-          )
-          .pipe(takeUntilDestroyed(this.destroyRef))
-          .subscribe({
-            next: () => {
-              this.editSnapshot = this.challengeSnapshot();
-              this.preparePractical();
-            },
-            error: error =>
-              this.fail(
-                this.i18n.t(challengeMutationErrorKey(error, 'challengeForm.errors.create')),
-              ),
-          });
-        return;
-      }
+    if (saved) {
       this.preparePractical();
       return;
     }
@@ -4774,6 +5564,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.fail(this.i18n.t('challengeNodeCreate.errors.draftFailed'));
       return;
     }
+    this.clearReloadMarker();
     this.markCurrentEntryForResume();
     const modality = this.form.practicalType() as PracticalChallengeType;
     this.practicalAuthoring
@@ -4836,6 +5627,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private saveNode(): void {
     if (this.recoveryJobId()) {
       this.saveContent();
+      return;
+    }
+    // The node links the copy, never the linked challenge: without it there is nothing to link yet.
+    if (this.needsCopy()) {
+      this.copyLinkedChallenge();
       return;
     }
     const unitId = this.unit()?.id;
@@ -5075,17 +5871,27 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.show('content');
   }
 
-  /** The quiz did not save: its reason is in the composer, so «Contenido» opens to show it. */
-  onContentFailed(): void {
+  /**
+   * The quiz did not save. When its questions were refused, their reasons are in the composer, so
+   * «Contenido» opens to show them. When the question service was down, there is nothing to fix in
+   * the questions: the page stays where it is and its own error offers «Reintentar» (the composer's
+   * message with the wait lives on «Contenido», so it is not shown twice).
+   * @param reason why the composer stopped; older callers that send nothing are treated as `other`
+   */
+  onContentFailed(reason: QuizSaveFailureReason = 'other'): void {
     if (!this.awaitingContent) return;
     this.awaitingContent = false;
+    if (reason === 'unavailable' && !this.nodeId()) {
+      this.fail(this.i18n.t('challengeNodeCreate.errors.theoryServiceUnavailable'));
+      return;
+    }
     // The composer keeps the real reason (its 422, its conflict); the generic text is only the fallback.
     const composerError = this.composer()?.submitError() ?? null;
-    const reason = composerError ?? this.i18n.t('myQuiz.save.genericError');
+    const detail = composerError ?? this.i18n.t('myQuiz.save.genericError');
     // Editing: the node was written already, so the message says what stayed saved and what did not.
     this.fail(
       this.nodeId()
-        ? this.i18n.t('challengeNodeCreate.errors.editContentPartial', { reason })
+        ? this.i18n.t('challengeNodeCreate.errors.editContentPartial', { reason: detail })
         : (composerError ?? this.i18n.t('challengeNodeCreate.errors.contentFailed')),
     );
     this.show('content');
@@ -5137,7 +5943,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       ...(this.source() === 'existing' && !tutorial
         ? { allowedItemEffects: this.nodeEffectsTouched() ? this.nodeEffects() : null }
         : {}),
-      challengeId: existing?.challengeId ?? challenge?.id,
+      challengeId: this.linkOnly()
+        ? this.linkedChallengeId()
+        : (existing?.challengeId ?? challenge?.id),
       livesPolicy: this.livesPolicy(),
       // The node is created with the teacher's intent: a new challenge is a draft, and the roadmap
       // keeps the node waiting until the challenge is published.
@@ -5775,6 +6583,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       );
       return;
     }
+    if (this.step() === 'rules' && this.examTimeMissing()) {
+      this.rulesStep()?.openAttempts();
+    }
     afterNextRender(
       // The description keeps a hidden twin for the other writing mode: only a shown field takes it.
       () =>
@@ -5828,6 +6639,19 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (
+      !this.nodeId() &&
+      !this.recoveryIsGuided() &&
+      !this.leaveConfirmed &&
+      this.hasUnsavedChanges()
+    ) {
+      this.writeDraft();
+      try {
+        sessionStorage.setItem(this.reloadMarkerKey(), '1');
+      } catch {
+        // Ignore storage errors on unload.
+      }
+    }
     if (!this.hasUnsavedChanges() && !this.saving()) return;
     event.preventDefault();
     event.returnValue = '';
@@ -5836,4 +6660,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
 function isExecutionFunction(value: unknown): value is ExecutionFunction {
   return value === 'BACKEND' || value === 'FRONTEND';
+}
+
+function hasAnyProgress(progress: Progress | undefined): boolean {
+  if (!progress) return false;
+  return (
+    progress.challenge !== null ||
+    progress.practicalReady ||
+    progress.nodeId !== null ||
+    progress.contentSaved ||
+    progress.published
+  );
 }

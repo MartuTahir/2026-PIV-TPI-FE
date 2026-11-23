@@ -101,6 +101,26 @@
   min-width: 0;
 }
 
+/*
+ * The scope marker of the kit item tile (`.tpi-item-tile::before`), drawn before the name of the
+ * row: the kit `tpi-scope-*` class gives its colour and shape (square, circle or triangle).
+ * TODO(ui-kit): the kit has no standalone scope marker, only the one inside the item tile.
+ */
+.comp-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.scope-mark {
+  flex: none;
+  width: var(--space-3);
+  height: var(--space-3);
+  background: var(--scope-color);
+  clip-path: var(--scope-shape, none);
+}
+
 .comp-label small {
   color: var(--text-muted);
   font-size: var(--fs-micro);
@@ -200,6 +220,9 @@
   display: flex;
   justify-content: center;
   pointer-events: none;
+
+  /* Over the frame of the slot, not under its border. */
+  z-index: 1;
 }
 
 /* The chosen slot keeps the kit "ready" glow and adds a solid ring, so it reads as picked. */
@@ -455,29 +478,21 @@
   zoom: 1;
 }
 
-/* TODO(ui-kit#589): the kit slot is 60px and the design draws 72px squares with a 12px radius and a 2px
-   dashed border. The free slot (the kit's) and the box of an equipped item (ours, with the kit
-   classes) are sized to the design; the kit button needs a deep selector. */
-
-/* ui-review: fixed in the kit (ui-kit#589), pending release */
-.suitcase-body:not(.horizontal) .drop ::ng-deep .tpi-slot,
+/* The free slot is the kit's large slot (72px, 2px dashed outline drawn by the kit itself). The box
+   of an equipped item uses the kit classes, so it is sized here to match it. */
 .suitcase-body:not(.horizontal) .tpi-slot.tpi-filled {
   width: 4.5rem;
   height: 4.5rem;
-  border-width: 2px;
-  border-radius: var(--radius-card);
-}
-
-.suitcase-body:not(.horizontal) .tpi-slot.tpi-filled {
   background: none;
+  border-width: 2px;
   border-color: transparent;
+  border-radius: var(--radius-card);
 }
 
 /* TODO(ui-kit#589): generic-item-tile has a fixed 52px size; in a slot it is drawn a quarter larger,
    as the tiles of the list, as a whole so the icon, the scope marker and the units badge keep
-   their proportions. It sits in the middle of the 72px box of the slot, which draws no frame. It
-   goes by a class of the draggable, which also reaches the copy that floats while it is dragged
-   from the body. */
+   their proportions. It goes by a class of the draggable, which also reaches the copy that floats
+   while it is dragged from the body. */
 .drag.large-tile app-accounting-item-slot {
   zoom: var(--tile-zoom);
 }
@@ -488,59 +503,16 @@
   outline: 0;
 }
 
-/* ui-review: fixed in the kit (ui-kit#589), pending release */
+/* ui-review: the kit slot has no "chosen" state; its dashed outline gives way to a solid border */
 .suitcase-body:not(.horizontal) .drop.chosen ::ng-deep .tpi-slot {
   background: color-mix(in srgb, var(--accent-primary-fill) 15%, transparent);
   border-color: var(--tpi-primary);
   border-style: solid;
 }
 
-/* TODO(ui-kit#595): the browser draws the dashed border of a free slot with long dashes and wide gaps;
-   the design has dashes of 6px with gaps of 6px, centred on each side. The border is drawn instead
-   by a mask of that pattern in the colour of the border, so a slot ready to receive an item (the
-   kit colours its border) keeps its colour. It also draws the read-only slots of a backpack with
-   nothing to equip, which are not buttons. */
-
-/* ui-review: fixed in the kit (ui-kit#595), pending release */
-.suitcase-body:not(.horizontal) .drop:not(.chosen) ::ng-deep .tpi-slot:not(.tpi-filled) {
-  border-color: transparent;
-}
-
-/* ui-review: fixed in the kit (ui-kit#595), pending release */
-.suitcase-body:not(.horizontal) .drop ::ng-deep .tpi-slot:not(.tpi-filled)::before {
-  position: absolute;
-  inset: -2px;
-  background: var(--tpi-border);
-  border-radius: inherit;
-  pointer-events: none;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 72' preserveAspectRatio='none'%3E%3Crect x='1' y='1' width='70' height='70' rx='11' fill='none' stroke='black' stroke-width='2' stroke-dasharray='6 6' stroke-dashoffset='3' pathLength='264'/%3E%3C/svg%3E")
-    center / 100% 100% no-repeat;
-  content: '';
-}
-
-/* ui-review: fixed in the kit (ui-kit#595), pending release */
-.suitcase-body:not(.horizontal) .drop ::ng-deep button.tpi-slot.tpi-ready::before {
-  background: var(--border-highlight);
-}
-
-/* ui-review: fixed in the kit (ui-kit#595), pending release */
-.suitcase-body:not(.horizontal) .drop.chosen ::ng-deep .tpi-slot:not(.tpi-filled)::before {
+/* ui-review: the kit slot has no "chosen" state; its dashed outline gives way to a solid border */
+.suitcase-body:not(.horizontal) .drop.chosen ::ng-deep .tpi-slot .outline {
   display: none;
-}
-
-/* The dashed border is a background cut by a mask, which forced colours repaint as the page
-   background; with the colours of the system it stays visible. */
-@media (forced-colors: active) {
-  /* ui-review: fixed in the kit (ui-kit#595), pending release */
-  .suitcase-body:not(.horizontal) .drop ::ng-deep .tpi-slot:not(.tpi-filled)::before {
-    forced-color-adjust: none;
-    background: CanvasText;
-  }
-
-  /* ui-review: fixed in the kit (ui-kit#595), pending release */
-  .suitcase-body:not(.horizontal) .drop ::ng-deep button.tpi-slot.tpi-ready::before {
-    background: Highlight;
-  }
 }
 
 /* TODO(ui-kit#595): the free slot is a button that picks it as the target, but the kit leaves it with
@@ -574,12 +546,13 @@
     margin-top: calc(-1 * var(--space-1));
   }
 
+  /* Air between a row of slots and the name of the next row, so each name reads with its slots. */
   .suitcase-body:not(.horizontal) .compartments {
-    gap: 2px;
+    gap: var(--space-3);
   }
 
   .suitcase-body:not(.horizontal) .compartment {
-    gap: 2px;
+    gap: var(--space-1);
   }
 
   .suitcase-body:not(.horizontal) .comp-label {

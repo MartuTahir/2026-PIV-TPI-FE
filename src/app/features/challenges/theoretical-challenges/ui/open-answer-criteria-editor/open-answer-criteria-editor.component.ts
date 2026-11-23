@@ -40,6 +40,7 @@ import {
 } from '../../data-access/open-answer-criteria.rules';
 import {
   criterionWeightChoices,
+  evenCriterionWeight,
   roundCriterionWeight,
   splitCriterionWeights,
 } from '../../data-access/criterion-weights';
@@ -194,14 +195,13 @@ export class OpenAnswerCriteriaEditorComponent {
   );
 
   /**
-   * The sum on screen, with the separators of the active language. Criteria that add up to 100
-   * within the tolerance (three of 33,33) read 100, like the quiz total does, not 99,99.
+   * The sum on screen, with the separators of the active language. Criteria within the 0,05 the
+   * back accepts read as 100: three rows of 33,33 show "100 / 100", not "99,99 / 100". The back
+   * adds the rest to the heaviest criterion before grading, so 100 is what the AI receives.
    */
   protected readonly sumText = computed(() =>
     this.format(
-      !this.isPenalties() && addsUpToFull(this.sumHundredths())
-        ? FULL_WEIGHT_HUNDREDTHS
-        : this.sumHundredths(),
+      !this.isPenalties() && this.sumIsValid() ? FULL_WEIGHT_HUNDREDTHS : this.sumHundredths(),
     ),
   );
 
@@ -293,17 +293,35 @@ export class OpenAnswerCriteriaEditorComponent {
 
   /**
    * Adds a row (the first one when the list had none). A criterion starts with the weight still
-   * missing to 100; a penalty with 10 %, or what is left under 100 when that is less.
+   * missing to 100, or with the even share when that also adds up within the tolerance: after two
+   * rows of 33,33 the third gets 33,33 too, not 33,34. A penalty starts with 10 %, or what is left
+   * under 100 when that is less.
    */
   add(): void {
     const rows = this.criteria();
     if (rows.length >= this.maxCriteria()) {
       return;
     }
-    const remaining = Math.max(0, FULL_WEIGHT_HUNDREDTHS - weightsSumHundredths(rows)) / 100;
-    const weight = this.isPenalties() ? Math.min(NEW_PENALTY_WEIGHT, remaining) : remaining;
+    const sum = weightsSumHundredths(rows);
+    const remaining = Math.max(0, FULL_WEIGHT_HUNDREDTHS - sum) / 100;
+    const weight = this.isPenalties()
+      ? Math.min(NEW_PENALTY_WEIGHT, remaining)
+      : this.newCriterionWeight(sum, rows.length + 1, remaining);
     this.write([...rows, { key: '', name: '', description: '', weight }]);
     this.focusAfterRender('.criterion-row:last-child input');
+  }
+
+  /**
+   * The weight a new criterion starts with: the even share of the rows it completes when the
+   * weights then add up within the tolerance, and what is missing to 100 otherwise.
+   * @param sum what the current rows add up to, in hundredths
+   * @param rows how many rows there will be with the new one
+   * @param remaining what is missing to 100, in percent
+   * @returns the weight of the new criterion
+   */
+  private newCriterionWeight(sum: number, rows: number, remaining: number): number {
+    const even = evenCriterionWeight(rows);
+    return remaining > 0 && addsUpToFull(sum + Math.round(even * 100)) ? even : remaining;
   }
 
   /** Gives every row an even share of 100 in hundredths; the last rows take the leftover hundredths. */

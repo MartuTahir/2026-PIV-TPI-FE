@@ -8,6 +8,7 @@ import { AgentChat, AgentChatTurn } from './agent-chat.models';
 import {
   NotebookConversation,
   NotebookInfo,
+  NotebookKeyModels,
   NotebookKeySource,
   NotebookLabel,
   NotebookNote,
@@ -74,6 +75,11 @@ interface NotebookKeyChoiceInput {
   readonly source: NotebookKeySource;
 }
 
+/** The body of `PUT .../key/model`. */
+interface NotebookKeyModelInput {
+  readonly deploymentId: string | null;
+}
+
 /** What a student can change about a label. */
 export interface NotebookLabelChanges {
   readonly name?: string;
@@ -91,6 +97,20 @@ export class NotebookService {
       const id = cohortId();
       return id
         ? { url: notebookPath(id), context: QUIET(), headers: notebookTraceHeaders() }
+        : undefined;
+    });
+  }
+
+  /** Models the student can pick for their own key; idle while there is no cohort. */
+  keyModels(cohortId: () => string | undefined): HttpResourceRef<NotebookKeyModels | undefined> {
+    return this.http.resource<NotebookKeyModels>(() => {
+      const id = cohortId();
+      return id
+        ? {
+            url: `${notebookPath(id)}/key/model`,
+            context: QUIET(),
+            headers: notebookTraceHeaders(),
+          }
         : undefined;
     });
   }
@@ -454,6 +474,15 @@ export class NotebookService {
     return this.http.put<void, NotebookKeyChoiceInput>(
       `${notebookPath(cohortId)}/key`,
       { source },
+      { context: QUIET(), headers: notebookTraceHeaders() },
+    );
+  }
+
+  /** Picks the model the own key answers with; `null` goes back to the default one. */
+  setKeyModel(cohortId: string, deploymentId: string | null): Observable<NotebookKeyModels> {
+    return this.http.put<NotebookKeyModels, NotebookKeyModelInput>(
+      `${notebookPath(cohortId)}/key/model`,
+      { deploymentId },
       { context: QUIET(), headers: notebookTraceHeaders() },
     );
   }

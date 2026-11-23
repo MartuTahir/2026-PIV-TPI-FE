@@ -106,6 +106,23 @@ export interface CourseImportRoadmapEnvelope {
   readonly data: BackendRoadmapResponse;
 }
 
+/** Why a section was left without a recovery node by the reconcile (roadmap contract). */
+export type CourseImportRecoverySkipReason =
+  'has-recovery' | 'no-published-challenge' | 'section-hidden' | 'courses-unavailable';
+
+/** Answer of the recovery reconcile, after the case converter (sections keep their roadmap ids). */
+export interface CourseImportRecoveryReconcileResponse {
+  readonly created: number;
+  readonly jobs: number;
+  readonly skipped: readonly {
+    readonly sectionId: string;
+    readonly reason: CourseImportRecoverySkipReason;
+  }[];
+}
+
+/** Longest the best-effort reconcile is waited for. */
+const RECONCILE_TIMEOUT_MS = 60_000;
+
 /** Envelope of the asynchronous sync job. */
 export interface CourseImportSyncJobEnvelope {
   readonly data: BackendSyncJobResponse;
@@ -116,13 +133,17 @@ export interface CourseImportNodeEnvelope {
   readonly data: BackendNodeResponse;
 }
 
-/** Body of a CONTENT node created after the import; its material is linked by `linkNodeContent`. */
+/**
+ * Body of a CONTENT node created after the import; its material is linked by `linkNodeContent`. The
+ * node is created unavailable: the roadmap refuses an available CONTENT node that has no material
+ * or resource URL yet (`ROADMAP_CONTENT_REQUIRED`), so `setNodeAvailable` enables it once linked.
+ */
 export interface ContentNodeCreateBody {
   readonly type: 'CONTENT';
   readonly name: string;
   readonly sortOrder: number;
   readonly mandatory: true;
-  readonly available: true;
+  readonly available: false;
 }
 
 /**
@@ -173,6 +194,17 @@ export class CoursePracticalProvisioningFailedError extends Error {
   constructor(readonly errorCode: string | null) {
     super('The practical challenge repository could not be provisioned');
     this.name = 'CoursePracticalProvisioningFailedError';
+  }
+}
+
+/**
+ * The template branches moved while the template was being loaded, and the files that are there are
+ * not the document's. The base is stale: the run must read it again, so nothing is rotated.
+ */
+export class CoursePracticalTemplateStaleError extends Error {
+  constructor() {
+    super('The practical challenge template changed while it was being loaded');
+    this.name = 'CoursePracticalTemplateStaleError';
   }
 }
 
@@ -274,6 +306,21 @@ export class CourseImportStepsClient {
           ),
         ),
       );
+  }
+
+  /**
+   * Asks the roadmap to create the recovery nodes the asynchronous provisioning missed. Best effort:
+   * the caller treats any failure as a warning. No body, and re-running it is harmless.
+   * @param cohortId the course cohort
+   */
+  reconcileRecovery(cohortId: string): Observable<CourseImportRecoveryReconcileResponse> {
+    return this.httpService
+      .post<CourseImportRecoveryReconcileResponse, Record<string, never>>(
+        `${ROADMAP_PATH}/courses/${encodeURIComponent(cohortId)}/recovery/reconcile`,
+        {},
+        { context: skipErrorToast() },
+      )
+      .pipe(timeout(RECONCILE_TIMEOUT_MS));
   }
 
   /** Waits for the sync job; a failed job becomes an error with its status and code. */
@@ -416,6 +463,19 @@ export class CourseImportStepsClient {
     return this.httpService.patch<unknown, { contentId: string }>(
       `${ROADMAP_PATH}/nodes/${encodeURIComponent(nodeId)}/content`,
       { contentId },
+      { context: skipErrorToast() },
+    );
+  }
+
+  /**
+   * Makes a node startable (`PATCH /roadmap/nodes/{id}/availability`). A CONTENT node is enabled only
+   * after its material is linked.
+   * @param nodeId the roadmap node
+   */
+  setNodeAvailable(nodeId: string): Observable<unknown> {
+    return this.httpService.patch<unknown, { available: true }>(
+      `${ROADMAP_PATH}/nodes/${encodeURIComponent(nodeId)}/availability`,
+      { available: true },
       { context: skipErrorToast() },
     );
   }

@@ -231,78 +231,12 @@
         {{ 'helpCenter.back' | t }}
       </a>
     </generic-empty-state>
-  } @else if (!manualMode) {
+  } @else {
     <app-help-hero [mark]="true">
       <h1 #heading tabindex="-1">{{ 'helpCenter.question' | t }}</h1>
       <p>{{ 'helpCenter.subtitle' | t }}</p>
     </app-help-hero>
-    @if (guides().length) {
-      <div class="list-head">
-        <h2 class="list-title">
-          {{ 'helpCenter.guidesTitle' | t }}
-          <span class="count">{{ results().length }}</span>
-        </h2>
-        <generic-search-field
-          class="search"
-          [label]="'helpCenter.searchLabel' | t"
-          [placeholder]="'helpCenter.searchPlaceholder' | t"
-          [clearLabel]="'helpCenter.clearSearch' | t"
-          [value]="query()"
-          (valueChange)="query.set($event)"
-        />
-        <generic-view-toggle
-          size="control"
-          [(mode)]="layout"
-          [groupLabel]="'helpCenter.view.group' | t"
-          [cardsLabel]="'helpCenter.view.cards' | t"
-          [cardsTitle]="'helpCenter.view.cardsTitle' | t"
-          [listLabel]="'helpCenter.view.list' | t"
-          [listTitle]="'helpCenter.view.listTitle' | t"
-        />
-      </div>
-      @if (results().length) {
-        <!-- Focus target when only the page changes, so keyboard users land at the top of the list. -->
-        <div #listTop class="list-top" tabindex="-1">
-          <app-help-guide-list [guides]="pagedGuides()" [layout]="layout()" />
-        </div>
-        <div class="pager">
-          <generic-pagination
-            [page]="currentPage()"
-            (pageChange)="goToPage($event)"
-            [(pageSize)]="pageSize"
-            [pageSizeOptions]="pageSizeOptions()"
-            [total]="results().length"
-            [noun]="'helpCenter.guidesNoun' | t"
-            [showingLabel]="'common.pagination.showing' | t"
-            [ofLabel]="'common.pagination.of' | t"
-            [pageSizeLabel]="'common.pagination.pageSize' | t"
-            [navLabel]="'common.pagination.nav' | t"
-            [previousLabel]="'common.pagination.previous' | t"
-            [nextLabel]="'common.pagination.next' | t"
-            [pageLabel]="'common.pagination.page' | t"
-          />
-        </div>
-      } @else {
-        <generic-empty-state
-          [title]="'helpCenter.noResultsTitle' | t"
-          [description]="'helpCenter.noResultsBody' | t"
-        >
-          <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
-            {{ 'helpCenter.clearFilters' | t }}
-          </generic-button>
-        </generic-empty-state>
-      }
-    } @else {
-      <generic-empty-state
-        [title]="'helpCenter.noGuidesTitle' | t"
-        [description]="'helpCenter.noGuidesBody' | t"
-      />
-    }
-  } @else {
-    <header class="intro">
-      <h1 #heading tabindex="-1">{{ 'helpCenter.question' | t }}</h1>
-    </header>
-    @if (manualState() !== 'ready') {
+    @if (manualMode && manualState() !== 'ready') {
       @switch (manualState()) {
         @case ('loading') {
           <generic-skeleton variant="text" [lines]="6" />
@@ -328,38 +262,42 @@
           />
         }
       }
+    } @else if (!manualMode && !guides().length) {
+      <generic-empty-state
+        [title]="'helpCenter.noGuidesTitle' | t"
+        [description]="'helpCenter.noGuidesBody' | t"
+      />
     } @else {
       @if (spanishOnly()) {
         <generic-callout tone="info">
           {{ 'helpCenter.manual.spanishOnly' | t }}
         </generic-callout>
       }
-      <app-list-filter-bar
-        [label]="'helpCenter.filters.label' | t"
-        [activeCount]="activeFilterCount()"
-        [total]="visibleCount()"
-        (cleared)="clearFilters()"
-      >
+      <div class="list-head">
+        <h2 class="list-title">
+          {{ 'helpCenter.guidesTitle' | t }}
+          <span class="count">{{ items().length }}</span>
+        </h2>
         <generic-search-field
-          search
+          class="search"
           [label]="'helpCenter.searchLabel' | t"
           [placeholder]="'helpCenter.searchPlaceholder' | t"
           [clearLabel]="'helpCenter.clearSearch' | t"
           [value]="query()"
           (valueChange)="query.set($event)"
         />
-        <generic-filter
-          class="categories"
-          filters
-          showLabel
-          [label]="'helpCenter.filters.button' | t"
-          [groups]="filterGroups()"
-          [value]="filters()"
-          [clearLabel]="'common.filters.clearSelection' | t"
-          (valueChange)="filters.set($event)"
-        />
+        @if (manualMode) {
+          <generic-filter
+            class="categories"
+            showLabel
+            [label]="'helpCenter.filters.button' | t"
+            [groups]="filterGroups()"
+            [value]="filters()"
+            [clearLabel]="'common.filters.clearSelection' | t"
+            (valueChange)="filters.set($event)"
+          />
+        }
         <generic-view-toggle
-          end
           size="control"
           [(mode)]="layout"
           [groupLabel]="'helpCenter.view.group' | t"
@@ -368,38 +306,39 @@
           [listLabel]="'helpCenter.view.list' | t"
           [listTitle]="'helpCenter.view.listTitle' | t"
         />
-        <generic-button
-          end
-          variant="secondary"
-          size="sm"
-          [disabled]="isSearching() || !chapters().length"
-          (click)="toggleAll()"
-        >
-          {{ (allOpen() ? 'helpCenter.collapseAll' : 'helpCenter.expandAll') | t }}
-        </generic-button>
-      </app-list-filter-bar>
-      <section class="results" aria-labelledby="help-tasks">
-        <h2 id="help-tasks">
-          {{ (isFiltering() ? 'helpCenter.results' : 'helpCenter.tasks') | t }}
-        </h2>
-        @if (chapters().length) {
-          <app-help-guide-list
-            [chapters]="chapters()"
-            [layout]="layout()"
-            [openKeys]="openChapterKeys()"
-            (chapterToggled)="toggleChapter($event)"
+      </div>
+      @if (items().length) {
+        <!-- Focus target when only the page changes, so keyboard users land at the top of the list. -->
+        <div #listTop class="list-top" tabindex="-1">
+          <app-help-guide-list [guides]="pagedGuides()" [layout]="layout()" />
+        </div>
+        <div class="pager">
+          <generic-pagination
+            [page]="currentPage()"
+            (pageChange)="goToPage($event)"
+            [(pageSize)]="pageSize"
+            [pageSizeOptions]="pageSizeOptions()"
+            [total]="items().length"
+            [noun]="'helpCenter.guidesNoun' | t"
+            [showingLabel]="'common.pagination.showing' | t"
+            [ofLabel]="'common.pagination.of' | t"
+            [pageSizeLabel]="'common.pagination.pageSize' | t"
+            [navLabel]="'common.pagination.nav' | t"
+            [previousLabel]="'common.pagination.previous' | t"
+            [nextLabel]="'common.pagination.next' | t"
+            [pageLabel]="'common.pagination.page' | t"
           />
-        } @else {
-          <generic-empty-state
-            [title]="'helpCenter.noResultsTitle' | t"
-            [description]="'helpCenter.noResultsBody' | t"
-          >
-            <generic-button action variant="secondary" (click)="clearFilters()">
-              {{ 'helpCenter.clearFilters' | t }}
-            </generic-button>
-          </generic-empty-state>
-        }
-      </section>
+        </div>
+      } @else {
+        <generic-empty-state
+          [title]="'helpCenter.noResultsTitle' | t"
+          [description]="'helpCenter.noResultsBody' | t"
+        >
+          <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
+            {{ 'helpCenter.clearFilters' | t }}
+          </generic-button>
+        </generic-empty-state>
+      }
     }
   }
 </section>

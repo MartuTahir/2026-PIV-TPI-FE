@@ -306,6 +306,17 @@ describe('challenge title of a movement', () => {
     expect(unknown.title).not.toContain(attempt);
   });
 
+  it('names the bonus of a challenge on its own, with and without the title', () => {
+    const bonus = { ...credit, id: 'b', movementType: 'CHALLENGE_BONUS_CREDIT' as const };
+
+    const [named] = toWalletMovements([bonus], [], translateEs, titles);
+    const [unnamed] = toWalletMovements([bonus], [], translateEs, new Map());
+
+    expect(named.title).toBe('Bono del desafío - Quiz de SQL');
+    expect(unnamed.title).toBe('Bono del desafío');
+    expect(unnamed.title).not.toContain(attempt);
+  });
+
   it('does not name the movements that are not about a challenge', () => {
     const [purchase] = toWalletMovements(
       [{ ...coin('p', -150, at, null, 'DIRECT_PURCHASE_DEBIT'), sourceReferenceId: attempt }],
@@ -791,6 +802,26 @@ describe('one row per transaction', () => {
       title: 'Compra en la tienda - Escudo',
     });
     expect(rows[0].legs?.map(leg => [leg.resource, leg.amount])).toEqual([['items', 1]]);
+  });
+
+  it('joins the bonus of a challenge with its credit, as two legs that are not added up', () => {
+    const at = '2026-10-10T10:00:00Z';
+    const rows = list(
+      [
+        { ...coin('c1', 20, at), sourceReferenceId: 'ATTEMPT-1' },
+        { ...coin('c2', 5, at, null, 'CHALLENGE_BONUS_CREDIT'), sourceReferenceId: 'attempt-1' },
+      ],
+      [],
+    );
+    expect(rows).toHaveLength(1);
+    const parts = [rows[0], ...(rows[0].legs ?? [])];
+    expect(parts).toHaveLength(2);
+    expect(parts.map(part => [part.title, part.amount])).toEqual(
+      expect.arrayContaining([
+        ['Bono del desafío', 5],
+        ['Desafío resuelto', 20],
+      ]),
+    );
   });
 
   it('reads several units of one item as one leg', () => {

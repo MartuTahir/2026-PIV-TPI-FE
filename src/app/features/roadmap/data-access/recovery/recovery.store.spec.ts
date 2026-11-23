@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { I18nPort } from '../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { RoadmapStore } from '../roadmap/roadmap.store';
 import { RecoveryEventsService } from './recovery-events.service';
@@ -28,6 +29,7 @@ describe('RecoveryStore — failures reach the teacher', () => {
   const generationStarted = vi.fn<(jobId: string) => Observable<RecoveryJob>>();
   const listJobs = vi.fn<(courseCohortId: string) => Observable<RecoveryJob[]>>();
   const courseCohortId = signal('');
+  const canEditRoadmap = signal(true);
   let store: RecoveryStore;
   let fallback: string;
 
@@ -39,6 +41,7 @@ describe('RecoveryStore — failures reach the teacher', () => {
       .mockReturnValue(of({ id: 'job-1', sectionId: 'section-1' } as RecoveryJob));
     listJobs.mockReset().mockReturnValue(of([]));
     courseCohortId.set('');
+    canEditRoadmap.set(true);
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
@@ -50,10 +53,38 @@ describe('RecoveryStore — failures reach the teacher', () => {
         { provide: RecoveryService, useValue: { pool, cancel, generationStarted, listJobs } },
         { provide: RecoveryEventsService, useValue: { subscribe: vi.fn(() => vi.fn()) } },
         { provide: ToastService, useValue: { error: vi.fn(), show: vi.fn() } },
+        { provide: PermissionsService, useValue: { can: () => canEditRoadmap() } },
       ],
     });
     store = TestBed.inject(RecoveryStore);
     fallback = TestBed.inject(I18nPort).t('recovery.genericError');
+  });
+
+  it('reads the jobs of the cohort for a teacher', () => {
+    courseCohortId.set('cohort-1');
+    TestBed.tick();
+
+    expect(listJobs).toHaveBeenCalledWith('cohort-1');
+  });
+
+  it('does not ask a student for the jobs, which only a teacher may read', () => {
+    canEditRoadmap.set(false);
+    courseCohortId.set('cohort-1');
+    TestBed.tick();
+
+    expect(listJobs).not.toHaveBeenCalled();
+  });
+
+  it('reads the jobs once the capabilities of a late session say it is a teacher', () => {
+    canEditRoadmap.set(false);
+    courseCohortId.set('cohort-1');
+    TestBed.tick();
+    expect(listJobs).not.toHaveBeenCalled();
+
+    canEditRoadmap.set(true);
+    TestBed.tick();
+
+    expect(listJobs).toHaveBeenCalledWith('cohort-1');
   });
 
   it('turns a failed pool read into the translated message, not the backend text', () => {
@@ -123,6 +154,7 @@ describe('RecoveryStore — opening a review never discards its proposal', () =>
         },
         { provide: RecoveryEventsService, useValue: { subscribe: vi.fn(() => vi.fn()) } },
         { provide: ToastService, useValue: { error: vi.fn(), show: vi.fn() } },
+        { provide: PermissionsService, useValue: { can: () => true } },
       ],
     });
     store = TestBed.inject(RecoveryStore);
@@ -189,6 +221,7 @@ describe('RecoveryStore — live course stream', () => {
         { provide: RecoveryService, useValue: { listJobs: vi.fn(() => of([])) } },
         { provide: RecoveryEventsService, useValue: { subscribe } },
         { provide: ToastService, useValue: { error: vi.fn(), show: vi.fn() } },
+        { provide: PermissionsService, useValue: { can: () => true } },
       ],
     });
     store = TestBed.inject(RecoveryStore);

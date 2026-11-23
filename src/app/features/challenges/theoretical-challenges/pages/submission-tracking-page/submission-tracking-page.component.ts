@@ -428,13 +428,8 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
     return `${label}: ${value}. ${tip}`;
   });
 
-  /** Back to the Entregas tab of the course it was opened from; without a course in the URL, to the catalog like the shared tracking. */
-  readonly courseTree = computed(() => {
-    const cohortId = this.context()?.cohortId;
-    return cohortId
-      ? this.rectificationRouter.createUrlTree(['/courses', cohortId, 'submissions'])
-      : this.backTree();
-  });
+  /** Back to the actual entry screen, else the Entregas tab of the cohort, else the courses list. */
+  readonly courseTree = computed(() => this.backTree());
 
   /**
    * The grading of this challenge in this course, for who may correct. It is offered only once the

@@ -263,8 +263,13 @@ export class StudentKeyPolicyFacade {
 
   providerToggled(toggle: StudentKeysProviderToggle): void {
     const policy = this.policy();
-    if (!policy || this.busy()) return;
+    if (!policy || this.busy() || !toggle.provider) return;
     if (toggle.enabled) {
+      // Turning on a provider with no model to pin would save the same policy and say "saved".
+      if (!this.available().some(model => model.provider === toggle.provider)) {
+        this.error.set(this.i18n.t('studentKeys.models.providerNeedsModel'));
+        return;
+      }
       this.saveProvider(toggle.provider, true);
       return;
     }
@@ -455,11 +460,21 @@ export class StudentKeyPolicyFacade {
     for (const model of available) {
       if (!ids.includes(model.provider)) ids.push(model.provider);
     }
+    // A catalog provider with no model yet still lists, so the teacher can add its first one.
+    const catalogLabels = new Map<string, string>();
+    for (const provider of this.catalog()?.providers ?? []) {
+      if (!catalogLabels.has(provider.provider))
+        catalogLabels.set(provider.provider, provider.label);
+      if (!ids.includes(provider.provider)) ids.push(provider.provider);
+    }
     return ids.map(id => {
       const providerModels = available.filter(model => model.provider === id);
       return {
         id,
-        label: providerModels.find(model => model.providerLabel)?.providerLabel ?? id,
+        label:
+          providerModels.find(model => model.providerLabel)?.providerLabel ??
+          catalogLabels.get(id) ??
+          id,
         auth: id === 'chatgpt-codex' ? 'chatgptAccount' : 'apiKey',
         enabled: pinned.some(model => model.provider === id),
         modelsTotal: providerModels.length,

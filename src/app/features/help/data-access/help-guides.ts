@@ -329,6 +329,51 @@ export function guideIcon(guide: HelpGuide): GenericIconName {
   return guide.icon ?? CATEGORY_LOOK[guide.category].icon;
 }
 
+/** Tint, icon and illustration of a guide, as the list and the hero draw them. */
+export interface HelpGuideLook {
+  readonly tone: HelpTone;
+  readonly icon: GenericIconName;
+  readonly scheme: string | null;
+}
+
+/**
+ * Words of a manual chapter title that point to a category, checked on the folded title. A chapter
+ * of the manual is free text written per audience, so its category is a guess, never a contract.
+ */
+const CHAPTER_KEYWORDS: readonly (readonly [HelpCategory, RegExp])[] = [
+  ['ai-usage', /\b(creditos?|consumo|uso de (la )?ia)\b/],
+  ['challenges', /\b(desafios?|examen(es)?|evaluacion(es)?|ejercicios?)\b/],
+  ['courses', /\b(cursos?|cohortes?|materias?|clases?|asistencias?|contenidos?)\b/],
+  ['students', /\b(estudiantes?|alumnos?|inscripcion(es)?|invitacion(es)?)\b/],
+  ['community', /\b(comunidad|foros?|publicacion(es)?)\b/],
+  ['users', /\b(usuarios?|cuentas?|perfil(es)?)\b/],
+  ['roles', /\b(roles?|permisos?)\b/],
+  ['monitoring', /\b(monitoreo|alertas?|panel(es)?|tablero)\b/],
+  ['reports', /\b(reportes?|informes?|estadisticas?)\b/],
+  ['settings', /\b(configuracion(es)?|ajustes?|parametros?)\b/],
+  ['ai', /\b(inteligencia artificial|ia|asistentes?|modelos?|llm)\b/],
+];
+
+/** Look of a manual chapter whose title names no known category. */
+const NEUTRAL_LOOK: HelpGuideLook = { tone: 'info', icon: 'book', scheme: null };
+
+/**
+ * Look of a manual chapter: the one of the category its title names first, so "Desafíos: elegir
+ * los modelos de IA" is a challenge chapter, not an AI one. A title with no known word gets a
+ * neutral tint and icon, without illustration.
+ */
+export function chapterLook(title: string): HelpGuideLook {
+  const folded = foldText(title);
+  let found: { readonly category: HelpCategory; readonly at: number } | null = null;
+  for (const [category, pattern] of CHAPTER_KEYWORDS) {
+    const at = folded.search(pattern);
+    if (at >= 0 && (!found || at < found.at)) found = { category, at };
+  }
+  if (!found) return NEUTRAL_LOOK;
+  const look = CATEGORY_LOOK[found.category];
+  return { tone: look.tone, icon: look.icon, scheme: look.scheme ?? null };
+}
+
 /** Indexes of the numbered steps of a guide, from 0. */
 export function guideSteps(guide: HelpGuide): readonly number[] {
   return indexes(guide.steps ?? DEFAULT_GUIDE_STEPS);
