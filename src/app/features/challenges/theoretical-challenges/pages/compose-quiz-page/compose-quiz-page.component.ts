@@ -1810,6 +1810,7 @@ export class ComposeQuizPageComponent {
    */
   private loadPersistedAudience(challengeId: string): void {
     this.audienceReady.set(false);
+    // error-toast-exempt: a failed read leaves the picker on everyone and writes nothing unless the teacher changes it.
     this.audienceService
       .getAudience(challengeId)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -3179,35 +3180,30 @@ export class ComposeQuizPageComponent {
    */
   private showSaveError(error: unknown): void {
     this.submitting.set(false);
-    this.setSaveError(error);
-    // Last: an embedding page reads `submitError` as soon as it hears the stop.
-    this.reportStopped();
-  }
-
-  /** Sets the text that says why the save failed (see `showSaveError`). */
-  private setSaveError(error: unknown): void {
+    // The text is set here and not in a helper: check:error-toasts reads the handler's method to see
+    // that the failure is told, and it does not follow a second call (error-toasts baseline).
     // HU51: these rejections name a field the composer has no place for; their text must be seen.
     const impactMessage = this.impactRejection(isDraftSaveError(error) ? error.error : error);
     if (impactMessage) {
       this.submitError.set(impactMessage);
-      return;
-    }
-    if (isDraftSaveError(error)) {
+    } else if (isDraftSaveError(error)) {
       this.showDraftError(error);
-      return;
+    } else {
+      const parsed = parseBackendError(this.i18n, error);
+      this.submitError.set(
+        this.totalMismatchMessage(error) ??
+          this.wizardArcadeMessage(error) ??
+          this.drawRuleMessage(error) ??
+          errorCodeMessage(error, this.i18n) ??
+          this.editStateConflict(error) ??
+          (Object.keys(parsed.fieldErrors).length
+            ? Object.values(parsed.fieldErrors).join('; ')
+            : null) ??
+          this.i18n.t('myQuiz.save.genericError'),
+      );
     }
-    const parsed = parseBackendError(this.i18n, error);
-    this.submitError.set(
-      this.totalMismatchMessage(error) ??
-        this.wizardArcadeMessage(error) ??
-        this.drawRuleMessage(error) ??
-        errorCodeMessage(error, this.i18n) ??
-        this.editStateConflict(error) ??
-        (Object.keys(parsed.fieldErrors).length
-          ? Object.values(parsed.fieldErrors).join('; ')
-          : null) ??
-        this.i18n.t('myQuiz.save.genericError'),
-    );
+    // Last: an embedding page reads `submitError` as soon as it hears the stop.
+    this.reportStopped();
   }
 
   // ── Internals ───────────────────────────────────────────────────────

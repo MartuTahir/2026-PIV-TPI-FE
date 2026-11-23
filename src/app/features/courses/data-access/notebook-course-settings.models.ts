@@ -23,6 +23,11 @@ export interface NotebookCourseValues {
   readonly resetMinute: number | null;
   readonly notebookEnabled: boolean | null;
   readonly studentKeyEnabled: boolean | null;
+  /**
+   * Questions a day of a student who answers with their own key. The course value only counts with
+   * the teacher key and never above the institution's. A backend before it leaves it out.
+   */
+  readonly studentKeyDailyLimit?: number | null;
 }
 
 /** What the ADMIN caps: a reference for the teacher, who only edits with their own key. */

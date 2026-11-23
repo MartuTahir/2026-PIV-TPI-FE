@@ -5,8 +5,10 @@ import {
   isAhead,
   notebookCounter,
   notebookCredits,
+  notebookKeyChoice,
   notebookKeyNotice,
   notebookLane,
+  notebookStudentDailyLimit,
   resetMoment,
 } from './notebook-usage';
 
@@ -181,6 +183,44 @@ describe('notebookKeyNotice', () => {
     expect(notebookKeyNotice(key())).toBeNull();
     expect(notebookKeyNotice(undefined)).toBeNull();
     expect(notebookKeyNotice(key({ source: 'student', reason: 'NO_KEY' }))).toBeNull();
+  });
+
+  it('tells a chosen own key that is failing, and nothing for the course key chosen on purpose', () => {
+    const failing = key({ source: 'student', choice: 'student', reason: 'KEY_FAILING' });
+    expect(notebookKeyNotice(failing)).toBe('keyFailing');
+    expect(notebookKeyNotice(key({ choice: 'course', reason: 'CHOSEN_COURSE' }))).toBeNull();
+  });
+});
+
+describe('notebookKeyChoice', () => {
+  it('reads the choice, else the key that answers, else the course key', () => {
+    expect(notebookKeyChoice(key({ source: 'course', choice: 'student' }))).toBe('student');
+    expect(notebookKeyChoice(key({ source: 'student' }))).toBe('student');
+    expect(notebookKeyChoice(undefined)).toBe('course');
+  });
+});
+
+describe('notebookStudentDailyLimit', () => {
+  const ownUsage = {
+    unlimited: false,
+    lane: 'STUDENT_KEY' as const,
+    limit: 300,
+    used: 0,
+    remaining: 300,
+    period: 'DAILY' as const,
+    resetsAt: null,
+  };
+
+  it('takes the cap of the key, whichever key is chosen', () => {
+    const info = { ...legacy, key: key({ studentDailyLimit: 200 }) };
+    expect(notebookStudentDailyLimit(info)).toBe(200);
+  });
+
+  it('falls back to usage only while the own key answers', () => {
+    expect(notebookStudentDailyLimit({ ...legacy, usage: ownUsage })).toBe(300);
+    const course = { ...ownUsage, lane: 'COURSE' as const, limit: 40 };
+    expect(notebookStudentDailyLimit({ ...legacy, usage: course })).toBeNull();
+    expect(notebookStudentDailyLimit(undefined)).toBeNull();
   });
 });
 

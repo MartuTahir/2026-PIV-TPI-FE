@@ -2729,6 +2729,7 @@
       "sessionExpired": "Your session has expired. Sign in again to continue.",
       "forbidden": "You do not have permission to perform this action on the challenge.",
       "conflict": "The challenge changed while you were editing it. Refresh the page and review the changes before trying again.",
+      "archived": "This challenge is archived, so it can no longer be changed. Go back to the challenge list to review its status.",
       "gitNotConfigured": "To create or save a practical challenge you need to link your GitHub account and complete your username and author email. Link them from your profile and try again.",
       "gitEligibilityUnavailable": "We could not verify whether your account is eligible to create practical challenges. Try again in a moment; your form was kept.",
       "courseGitNotConfigured": "This course has no linked Git organization. Ask the course administrator to link one, then try again."
@@ -18752,7 +18753,10 @@
           "limit": "Questions per student",
           "at": "at",
           "hs": "h",
-          "timeError": "Fill in the hour (0 to 23) and the minutes (0 to 59)."
+          "timeError": "Fill in the hour (0 to 23) and the minutes (0 to 59).",
+          "ownKeyCap": "Daily cap with own key",
+          "ownKeyCapHint": "Questions a day for a student who answers with their own key. It uses no credits and not the limit above. Up to {{ max }}.",
+          "perDay": "per day"
         },
         "files": {
           "title": "Files",
@@ -18786,7 +18790,8 @@
           "of": "{{ used }} of {{ total }}",
           "size": "Maximum size",
           "renews": "Renews",
-          "links": "Links and notes"
+          "links": "Links and notes",
+          "ownKeyCap": "Daily cap with their key"
         },
         "errors": {
           "min": "Enter a valid whole number.",
@@ -27654,12 +27659,12 @@
         "cancelled": "You cancelled the question. It was not taken from your quota.",
         "interactionLimit": "You reached the interaction limit. It resets {{ when }}.",
         "interactionLimitNoTime": "You reached the interaction limit. Try again once it resets.",
-        "keyFailed": "Your {{ provider }} key failed ({{ reason }}). Check it or remove it to keep going with the course's.",
+        "keyFailed": "Your {{ provider }} key failed ({{ reason }}). Check it in your profile or choose the course key.",
         "settings": "Settings",
         "dailyCapLimit": "You reached the daily cap with your key. It resets {{ when }}.",
         "dailyCapLimitNoTime": "You reached the daily cap with your key. Try again once it resets.",
         "keyFailedReason": {
-          "invalid_key": "Your {{ provider }} key was rejected. Check it or remove it.",
+          "invalid_key": "Your {{ provider }} key was rejected. Check it in your profile or choose the course key.",
           "rate_limited": "Your {{ provider }} key is rate limited by the provider. Try again in a while.",
           "quota_exhausted": "Your {{ provider }} key ran out of balance."
         },
@@ -27844,7 +27849,9 @@
           "quota_exhausted": "your key ran out of quota",
           "other": "provider error"
         },
-        "noCourseModel": "The course has no model for the notebook yet."
+        "noCourseModel": "The course has no model for the notebook yet.",
+        "failing": "Your key is not responding. Check it in your profile or choose the course key.",
+        "useCourse": "Use the course key"
       },
       "labels": {
         "manage": "Labels",
@@ -27911,23 +27918,35 @@
           "ownSummary": "No course interactions or credits · daily cap {{ cap }}",
           "ownMissing": "You have not added a key in your profile yet.",
           "periodHint": "Switching keys does not reset your interactions of the period.",
-          "soon": "Soon you will be able to choose which key answers.",
           "model": "Model with your key",
           "modelHint": "Only the models your teacher enabled for student keys.",
           "keysTitle": "Your keys",
           "keysHint": "Add, change or remove your keys from your profile.",
-          "manage": "Manage my keys"
+          "manage": "Manage my keys",
+          "ownSummaryNoCap": "No course interactions or credits",
+          "ownFailing": "Your key is not responding. Check it in your profile or choose the course key.",
+          "ownFailingTag": "Not responding",
+          "ownSwitchOff": "Your teacher does not allow own keys in this course.",
+          "failingNotice": "While you answer with your key, the notebook cannot reply. We never switch keys for you."
         }
       },
-      "sourceText": {
-        "title": "Own source",
-        "subtitle": "Text read from the file, read-only",
-        "loading": "Loading the text…",
-        "notice": "This is the text read from the file, the one the agent uses: it is not the original file, and it leaves out code blocks and very short fragments.",
+      "viewer": {
+        "title": "Preview · {{ name }}",
+        "close": "Close",
+        "loading": "Loading the preview…",
+        "failed": "We could not open the preview. Try again.",
         "page": "Page {{ number }}",
         "empty": "There is no text read from this source yet.",
-        "failed": "We could not open the text of the source. Try again.",
-        "close": "Close"
+        "notice": {
+          "notOriginal": "This source was added before we kept original files: you see the text we read from it, without formatting, images or code blocks.",
+          "otherFormat": "The browser cannot show this format: you see the text we read from the file. You can download the original.",
+          "link": "This is the text we read from the page, not the site. To see it as it is, open the original link."
+        },
+        "externalOnly": "This link cannot be shown here. Open it on its site.",
+        "noViewer": "This material cannot be shown here.",
+        "openLink": "Open original link",
+        "download": "Download original",
+        "newTab": "Open in a new tab"
       },
       "summary": {
         "region": "Summary and plan",
@@ -29083,6 +29102,7 @@
     "finishEmptyTitle": "You did not answer any questions",
     "finishEmptyMessage": "The attempt was submitted without answers. You can view your result or go back.",
     "finishEmptyResult": "View result",
+    "finishSummary": "View summary",
     "finishTitle": "Quiz completed!",
     "finishScore": "{{ correct }} of {{ total }} correct",
     "finishGrade": "Grade {{ grade }}",
@@ -29867,10 +29887,12 @@
       },
       "BOOST_XP": {
         "used": "The XP boost was applied.",
+        "noGain": "You earned no XP in this attempt, so the boost had nothing to multiply.",
         "kept": "Unused and its charges remain."
       },
       "BOOST_COINS": {
         "used": "The coin boost was applied.",
+        "noGain": "You earned no coins in this attempt, so the boost had nothing to multiply.",
         "kept": "Unused and its charges remain."
       }
     },
@@ -32074,6 +32096,7 @@
       "validation": "We could not prepare the attempt with these values. Return to the course node and open it from there.",
       "missing": "This challenge is no longer available. Return to the course and refresh the roadmap.",
       "exhausted": "You have no attempts left for this challenge.",
+      "activeAttempt": "You already submitted an attempt of this challenge and it is still awaiting correction. You can open another one once the correction is done.",
       "insufficientLives": "This attempt stakes a life and you have none free. You can try again once you have a free life.",
       "contentPending": "The teacher has not finished validating this challenge yet. Try again later.",
       "cooldown": "You cannot open another attempt yet. Wait a few minutes and try again.",
@@ -33212,7 +33235,8 @@
       },
       "xp": {
         "none": "You did not earn XP in this attempt.",
-        "alreadyApproved": "You did not earn XP or coins in this attempt: you had already passed this challenge and the reward was granted in that attempt."
+        "alreadyApproved": "You did not earn XP or coins in this attempt: you had already passed this challenge and the reward was granted in that attempt.",
+        "ideTutorial": "This challenge is the IDE tutorial: it is for practice and grants no XP or coins."
       },
       "lives": {
         "lost": "You lost a life.",
@@ -33229,6 +33253,7 @@
         "charge": "A charge was consumed: {{ left }}/{{ max }} left.",
         "loading": "Reading the items of the attempt…",
         "pending": "We are still confirming whether any item was consumed.",
+        "awaitingReview": "Your items stay reserved until the professor grades: then you will see which ones were used.",
         "noNews": "No news about your items yet; the confirmation is still in progress.",
         "used": "Used in this attempt.",
         "netSpent": "Net charges spent: {{ count }}"
@@ -34208,8 +34233,6 @@
         "simulate": "Try it with a sample student",
         "advanced": "Show advanced options",
         "advancedHint": "Priority of each evaluation.",
-        "recalculate": "Recalculate grades of earlier attempts",
-        "recalculateHint": "Recalculates the published grades with the version in use. It does not run the code or the AI again, nor create new feedback.",
         "checks": {
           "what": "What is checked",
           "whatOne": "1 thing to grade",
@@ -45416,13 +45439,20 @@
         "draftNotice": "Continuing creates a draft and opens it in its editor. Once you save its content and finish creation, the challenge is published with the visibility chosen for this course.",
         "buildInEditor": "Build in the editor"
       },
-      "bugFixingTutor": {
-        "title": "The agentic tutor fixes the bug when asked",
-        "body": "In a bug-fixing challenge, the agentic tutor fixes the bug as soon as the student asks it to. We recommend the Socratic or the assisted tutor, which guide without solving it. You can change it here, without going back to «Rules».",
+      "agenticTutor": {
+        "bugFixing": {
+          "title": "The agentic tutor fixes the bug when asked",
+          "body": "In a bug-fixing challenge, the agentic tutor fixes the bug as soon as the student asks it to. We recommend the Socratic or the assisted tutor, which guide without solving it. You can change it here, without going back to «Rules»."
+        },
+        "refactoring": {
+          "title": "The agentic tutor refactors the code when asked",
+          "body": "In a refactoring challenge, the agentic tutor rewrites the code as soon as the student asks it to. We recommend the Socratic or the assisted tutor, which guide without solving it. You can change it here, without going back to «Rules»."
+        },
         "useSocratic": "Use Socratic tutor",
         "useAssisted": "Use assisted",
         "keepAgent": "Keep agentic",
-        "changed": "Done: the AI tutor is now «{{ tutor }}». You can change it in «Rules»."
+        "changed": "Done: the AI tutor is now «{{ tutor }}». You can change it in «Rules».",
+        "blocked": "To build it in the editor, first choose which AI tutor to use in the warning under the modality."
       },
       "practicalEdit": {
         "title": "Practical content",
@@ -47870,7 +47900,9 @@
         "DAILY": "per day",
         "WEEKLY": "per week",
         "MONTHLY": "per month"
-      }
+      },
+      "ownKeyCap": "Daily cap with own key",
+      "ownKeyCapHint": "For students who answer with their own key."
     },
     "weekDay": {
       "1": "Monday",
@@ -47927,10 +47959,24 @@
       "files": "Files",
       "size": "Maximum size",
       "renews": "Renew",
-      "daily": "every day at {{ time }}",
-      "onDay": "{{ day }} at {{ time }}",
       "foot": "What you do not change follows the institution values.",
-      "links": "Links and notes"
+      "links": "Links and notes",
+      "ownKeyCap": "Daily cap with their key",
+      "renewsAt": "{{ when }} · {{ time }}",
+      "every": {
+        "daily": "Every day",
+        "monthDay": "Every day {{ day }}",
+        "lastDay": "Every month end",
+        "week": {
+          "1": "Every Monday",
+          "2": "Every Tuesday",
+          "3": "Every Wednesday",
+          "4": "Every Thursday",
+          "5": "Every Friday",
+          "6": "Every Saturday",
+          "7": "Every Sunday"
+        }
+      }
     },
     "pdf": {
       "title": "PDF summaries",

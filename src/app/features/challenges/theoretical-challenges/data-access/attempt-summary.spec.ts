@@ -13,6 +13,7 @@ import {
   durationParts,
   ITEMS_CONFIRMING_MAX_MS,
   inferLifeOutcome,
+  itemsNoteKey,
   itemsPendingNoteKey,
   itemsWaitExpired,
   lifeOutcomeWithItems,
@@ -250,6 +251,22 @@ describe('durationParts', () => {
     expect(durationParts(null)).toBeNull();
     expect(durationParts(undefined)).toBeNull();
     expect(durationParts(-3)).toBeNull();
+  });
+});
+
+describe('the note under the items of an attempt graded by hand', () => {
+  it('says the items stay reserved while the professor grades, not that they could not be read', () => {
+    expect(itemsNoteKey({ consumed: [], pending: true, awaitingReview: true }, false, false)).toBe(
+      'attemptResult.reward.items.awaitingReview',
+    );
+  });
+
+  it('falls back to the pending note otherwise', () => {
+    expect(itemsNoteKey({ consumed: [], pending: true }, true, false)).toBe(
+      'attemptResult.reward.items.pending',
+    );
+    expect(itemsNoteKey({ consumed: [], pending: false }, true, false)).toBeNull();
+    expect(itemsNoteKey(null, true, false)).toBeNull();
   });
 });
 

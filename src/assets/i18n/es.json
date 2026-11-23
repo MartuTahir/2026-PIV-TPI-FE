@@ -2729,6 +2729,7 @@
       "sessionExpired": "Tu sesión ha vencido. Inicia sesión nuevamente para continuar.",
       "forbidden": "No tienes permisos para realizar esta acción sobre el desafío.",
       "conflict": "El desafío cambió mientras lo editabas. Actualiza la página y revisa los cambios antes de volver a intentarlo.",
+      "archived": "Este desafío está archivado, así que ya no se puede modificar. Vuelve al listado de desafíos para revisar su estado.",
       "gitNotConfigured": "Para crear o guardar un práctico necesitás vincular tu cuenta de GitHub y completar tu usuario y correo de autor. Vinculalos desde tu perfil y volvé a intentar.",
       "gitEligibilityUnavailable": "No pudimos verificar si tu cuenta está habilitada para crear prácticos. Reintentá en unos instantes; tu formulario quedó completo.",
       "courseGitNotConfigured": "Este curso no tiene una organización de Git vinculada. Pedile a quien administra el curso que la vincule y volvé a intentar."
@@ -18752,7 +18753,10 @@
           "limit": "Preguntas por alumno",
           "at": "a las",
           "hs": "hs",
-          "timeError": "Completá la hora (0 a 23) y los minutos (0 a 59)."
+          "timeError": "Completá la hora (0 a 23) y los minutos (0 a 59).",
+          "ownKeyCap": "Tope diario con key propia",
+          "ownKeyCapHint": "Preguntas por día de un alumno que responde con su propia key. No usa créditos ni el límite de arriba. Máximo {{ max }}.",
+          "perDay": "por día"
         },
         "files": {
           "title": "Archivos",
@@ -18786,7 +18790,8 @@
           "of": "{{ used }} de {{ total }}",
           "size": "Tamaño máximo",
           "renews": "Se renuevan",
-          "links": "Links y notas"
+          "links": "Links y notas",
+          "ownKeyCap": "Tope diario con su key"
         },
         "errors": {
           "min": "Ingresá un número entero válido.",
@@ -27654,12 +27659,12 @@
         "cancelled": "Cancelaste la pregunta. No se descontó de tu cupo.",
         "interactionLimit": "Llegaste al límite de interacciones. Se restablece {{ when }}.",
         "interactionLimitNoTime": "Llegaste al límite de interacciones. Volvé a intentar cuando se restablezca.",
-        "keyFailed": "Tu key de {{ provider }} falló ({{ reason }}). Revisala o quitala para seguir con la del curso.",
+        "keyFailed": "Tu key de {{ provider }} falló ({{ reason }}). Revisala en tu perfil o elegí la key del curso.",
         "settings": "Configuración",
         "dailyCapLimit": "Llegaste al tope diario con tu key. Se restablece {{ when }}.",
         "dailyCapLimitNoTime": "Llegaste al tope diario con tu key. Volvé a intentar cuando se restablezca.",
         "keyFailedReason": {
-          "invalid_key": "Tu key de {{ provider }} fue rechazada. Revisala o quitala.",
+          "invalid_key": "Tu key de {{ provider }} fue rechazada. Revisala en tu perfil o elegí la key del curso.",
           "rate_limited": "Tu key de {{ provider }} está limitada por el proveedor. Probá en un rato.",
           "quota_exhausted": "Tu key de {{ provider }} se quedó sin saldo."
         },
@@ -27844,7 +27849,9 @@
           "quota_exhausted": "se agotó la cuota de tu key",
           "other": "error del proveedor"
         },
-        "noCourseModel": "El curso todavía no tiene un modelo para el cuaderno."
+        "noCourseModel": "El curso todavía no tiene un modelo para el cuaderno.",
+        "failing": "Tu key no está respondiendo. Revisala en tu perfil o elegí la key del curso.",
+        "useCourse": "Usar la key del curso"
       },
       "labels": {
         "manage": "Etiquetas",
@@ -27911,23 +27918,35 @@
           "ownSummary": "Sin interacciones del curso ni créditos · tope diario {{ cap }}",
           "ownMissing": "Todavía no cargaste una key en tu perfil.",
           "periodHint": "Cambiar de key no reinicia tus interacciones del período.",
-          "soon": "Pronto vas a poder elegir con qué key responde.",
           "model": "Modelo con tu key",
           "modelHint": "Solo los modelos que habilitó tu docente para keys de alumnos.",
           "keysTitle": "Tus keys",
           "keysHint": "Cargá, cambiá o quitá tus keys desde tu perfil.",
-          "manage": "Administrar mis keys"
+          "manage": "Administrar mis keys",
+          "ownSummaryNoCap": "Sin interacciones del curso ni créditos",
+          "ownFailing": "Tu key no está respondiendo. Revisala en tu perfil o elegí la key del curso.",
+          "ownFailingTag": "No responde",
+          "ownSwitchOff": "En este curso tu docente no permite usar keys propias.",
+          "failingNotice": "Mientras respondas con tu key, el cuaderno no va a poder contestar. Nunca cambiamos de key por vos."
         }
       },
-      "sourceText": {
-        "title": "Fuente propia",
-        "subtitle": "Texto leído del archivo, solo lectura",
-        "loading": "Cargando el texto…",
-        "notice": "Es el texto que se leyó del archivo y usa el agente: no es el archivo original, y no incluye los bloques de código ni los fragmentos muy cortos.",
+      "viewer": {
+        "title": "Vista previa · {{ name }}",
+        "close": "Cerrar",
+        "loading": "Cargando la vista previa…",
+        "failed": "No pudimos abrir la vista previa. Probá de nuevo.",
         "page": "Página {{ number }}",
-        "empty": "No hay texto leído de esta fuente todavía.",
-        "failed": "No pudimos abrir el texto de la fuente. Probá de nuevo.",
-        "close": "Cerrar"
+        "empty": "Todavía no hay texto leído de esta fuente.",
+        "notice": {
+          "notOriginal": "Esta fuente se agregó antes de que guardáramos los archivos originales: ves el texto que leímos de él, sin formato, imágenes ni bloques de código.",
+          "otherFormat": "El navegador no puede mostrar este formato: ves el texto que leímos del archivo. Podés descargar el original.",
+          "link": "Es el texto que leímos de la página, no el sitio. Para verlo tal cual, abrí el enlace original."
+        },
+        "externalOnly": "Este enlace no se puede mostrar acá. Abrilo en su sitio.",
+        "noViewer": "Este material no se puede mostrar acá.",
+        "openLink": "Abrir enlace original",
+        "download": "Descargar original",
+        "newTab": "Abrir en pestaña nueva"
       },
       "summary": {
         "region": "Resumen y plan",
@@ -29083,6 +29102,7 @@
     "finishEmptyTitle": "No respondiste ninguna pregunta",
     "finishEmptyMessage": "El intento se entregó sin respuestas. Podés ver el resultado o volver.",
     "finishEmptyResult": "Ver resultado",
+    "finishSummary": "Ver resumen",
     "finishTitle": "¡Cuestionario completado!",
     "finishScore": "{{ correct }} de {{ total }} correctas",
     "finishGrade": "Nota {{ grade }}",
@@ -29867,10 +29887,12 @@
       },
       "BOOST_XP": {
         "used": "Se aplicó el boost de experiencia.",
+        "noGain": "No sumaste XP en este intento, así que el boost no tuvo nada para multiplicar.",
         "kept": "No se usó y conserva sus cargas."
       },
       "BOOST_COINS": {
         "used": "Se aplicó el boost de monedas.",
+        "noGain": "No ganaste monedas en este intento, así que el boost no tuvo nada para multiplicar.",
         "kept": "No se usó y conserva sus cargas."
       }
     },
@@ -32074,6 +32096,7 @@
       "validation": "No pudimos preparar el intento con estos datos. Volvé al nodo del curso e intentá abrirlo desde ahí.",
       "missing": "Este desafío ya no está disponible. Volvé al curso y actualizá el roadmap.",
       "exhausted": "No te quedan intentos disponibles para este desafío.",
+      "activeAttempt": "Ya entregaste un intento de este desafío y todavía está pendiente de corrección. Vas a poder abrir otro cuando termine la corrección.",
       "insufficientLives": "Este intento arriesga una vida y no te queda ninguna libre. Vas a poder intentarlo de nuevo cuando tengas una vida libre.",
       "contentPending": "El docente todavía no terminó de validar este desafío. Volvé a intentarlo más tarde.",
       "cooldown": "Todavía no podés abrir otro intento. Esperá unos minutos y volvé a probar.",
@@ -33212,7 +33235,8 @@
       },
       "xp": {
         "none": "No sumaste XP en este intento.",
-        "alreadyApproved": "No sumaste XP ni monedas en este intento: ya habías aprobado este desafío y la recompensa se otorgó en ese intento."
+        "alreadyApproved": "No sumaste XP ni monedas en este intento: ya habías aprobado este desafío y la recompensa se otorgó en ese intento.",
+        "ideTutorial": "Este desafío es el tutorial del IDE: sirve para practicar y no otorga XP ni monedas."
       },
       "lives": {
         "lost": "Perdiste una vida.",
@@ -33229,6 +33253,7 @@
         "charge": "Se consumió una carga: quedan {{ left }}/{{ max }}.",
         "loading": "Leyendo los ítems del intento…",
         "pending": "Todavía estamos confirmando si se consumieron ítems.",
+        "awaitingReview": "Tus ítems quedan reservados hasta que el profesor corrija: ahí se ve cuáles se usaron.",
         "noNews": "Todavía no hay novedades de tus ítems; la confirmación sigue en curso.",
         "used": "Se usó en este intento.",
         "netSpent": "Cargas netas gastadas: {{ count }}"
@@ -34208,8 +34233,6 @@
         "simulate": "Probar con un estudiante de ejemplo",
         "advanced": "Mostrar opciones avanzadas",
         "advancedHint": "Prioridad de cada evaluación.",
-        "recalculate": "Recalcular notas de intentos anteriores",
-        "recalculateHint": "Vuelve a calcular las notas ya publicadas con la versión en uso. No vuelve a ejecutar el código ni la IA, ni genera devoluciones nuevas.",
         "checks": {
           "what": "Qué se mira",
           "whatOne": "1 cosa para corregir",
@@ -45416,13 +45439,20 @@
         "draftNotice": "Al continuar se crea el borrador y se abre en su editor. Cuando guardes el contenido y termines la creación, el desafío se publica según la visibilidad elegida para este curso.",
         "buildInEditor": "Armar en el editor"
       },
-      "bugFixingTutor": {
-        "title": "El tutor agéntico resuelve el bug si se lo piden",
-        "body": "En un desafío de corrección de errores, el tutor agéntico arregla el bug apenas el alumno se lo pide. Recomendamos el tutor socrático o el asistido, que lo guían sin resolverlo. Podés cambiarlo acá, sin volver a «Reglas».",
+      "agenticTutor": {
+        "bugFixing": {
+          "title": "El tutor agéntico resuelve el bug si se lo piden",
+          "body": "En un desafío de corrección de errores, el tutor agéntico arregla el bug apenas el alumno se lo pide. Recomendamos el tutor socrático o el asistido, que lo guían sin resolverlo. Podés cambiarlo acá, sin volver a «Reglas»."
+        },
+        "refactoring": {
+          "title": "El tutor agéntico refactoriza el código si se lo piden",
+          "body": "En un desafío de refactorización, el tutor agéntico reescribe el código apenas el alumno se lo pide. Recomendamos el tutor socrático o el asistido, que lo guían sin resolverlo. Podés cambiarlo acá, sin volver a «Reglas»."
+        },
         "useSocratic": "Usar tutor socrático",
         "useAssisted": "Usar asistido",
         "keepAgent": "Mantener agéntico",
-        "changed": "Listo: el tutor de IA ahora es «{{ tutor }}». Lo podés cambiar en «Reglas»."
+        "changed": "Listo: el tutor de IA ahora es «{{ tutor }}». Lo podés cambiar en «Reglas».",
+        "blocked": "Para armarlo en el editor, primero elegí qué tutor de IA usar en la advertencia de la modalidad."
       },
       "practicalEdit": {
         "title": "Contenido del práctico",
@@ -47870,7 +47900,9 @@
         "DAILY": "por día",
         "WEEKLY": "por semana",
         "MONTHLY": "por mes"
-      }
+      },
+      "ownKeyCap": "Tope diario con key propia",
+      "ownKeyCapHint": "Para los alumnos que responden con su key."
     },
     "weekDay": {
       "1": "Lunes",
@@ -47927,10 +47959,24 @@
       "files": "Archivos",
       "size": "Tamaño máximo",
       "renews": "Se renuevan",
-      "daily": "todos los días a las {{ time }}",
-      "onDay": "{{ day }} a las {{ time }}",
       "foot": "Lo que no cambies sigue los valores de la institución.",
-      "links": "Links y notas"
+      "links": "Links y notas",
+      "ownKeyCap": "Tope diario con su key",
+      "renewsAt": "{{ when }} · {{ time }} hs",
+      "every": {
+        "daily": "Todos los días",
+        "monthDay": "Cada día {{ day }}",
+        "lastDay": "Cada fin de mes",
+        "week": {
+          "1": "Cada lunes",
+          "2": "Cada martes",
+          "3": "Cada miércoles",
+          "4": "Cada jueves",
+          "5": "Cada viernes",
+          "6": "Cada sábado",
+          "7": "Cada domingo"
+        }
+      }
     },
     "pdf": {
       "title": "Resúmenes en PDF",

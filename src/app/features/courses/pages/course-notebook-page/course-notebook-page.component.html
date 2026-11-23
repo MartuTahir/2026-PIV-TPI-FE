@@ -140,7 +140,9 @@
         (clearChat)="clearOpen.set(true)"
         (saveSummary)="saveSummary($event)"
         [settingsOpen]="settingsOpen()"
+        [canUseCourseKey]="keyChoiceEnabled"
         (openSettings)="openSettings()"
+        (useCourseKey)="openSettings('key')"
         (pdfCommand)="onPdfCommand()"
       />
     </div>
@@ -171,12 +173,15 @@
     [inConversation]="conversationId() !== ''"
     [saving]="settingsBusy()"
     [error]="settingsError()"
+    [startTab]="settingsTab()"
     [keySource]="keySource()"
     [hasOwnKey]="hasOwnKey()"
+    [keyReason]="keyReason()"
+    [courseProviders]="courseProviders()"
+    [ownDailyLimit]="ownDailyLimit()"
     [courseKeySummary]="courseKeySummary()"
     [keyChoiceEnabled]="keyChoiceEnabled"
     (save)="saveSettings($event)"
-    (restore)="restoreSettings($event)"
     (reloadProfile)="profileRef.reload()"
     (manageKeys)="manageKeys()"
   />
@@ -221,11 +226,20 @@
     (submitPdf)="requestPdf($event)"
   />
 
-  <app-notebook-source-text-modal
-    [(open)]="textOpen"
-    [text]="textRead()"
-    [loading]="textLoading()"
-    [failed]="textFailed()"
+  <app-notebook-source-viewer-modal
+    [open]="viewer.open()"
+    (openChange)="viewerOpenChange($event)"
+    [name]="viewer.title()"
+    [body]="viewer.body()"
+    [loading]="viewer.loading()"
+    [failed]="viewer.failed()"
+    [link]="viewer.link()"
+    [downloadable]="viewer.downloadable()"
+    [canOpenInNewTab]="viewer.courseFileId() !== null"
+    [busy]="viewer.busy()"
+    (retry)="viewer.reload()"
+    (download)="viewer.downloadOriginal()"
+    (openInNewTab)="viewer.openCourseFileInNewTab()"
   />
 
   <generic-modal

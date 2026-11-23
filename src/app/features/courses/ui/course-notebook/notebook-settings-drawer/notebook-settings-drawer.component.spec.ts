@@ -8,6 +8,7 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { NotebookProfile, NotebookProfileInput } from '../../../data-access/notebook.models';
 import {
   NotebookProfileRestore,
+  NotebookSettingsChanges,
   NotebookSettingsDrawerComponent,
   blankDraft,
   isBlank,
@@ -157,7 +158,9 @@ describe('NotebookSettingsDrawerComponent', () => {
   it('sends only on Guardar, and closes without sending when nothing changed', () => {
     render();
     const sent: NotebookProfileInput[] = [];
-    fixture.componentInstance.save.subscribe(input => sent.push(input));
+    fixture.componentInstance.save.subscribe(change => {
+      if (change.profile) sent.push(change.profile);
+    });
     click('Guardar');
     expect(sent).toEqual([]);
     expect(fixture.componentInstance.open()).toBe(false);
@@ -193,8 +196,12 @@ describe('NotebookSettingsDrawerComponent', () => {
     render();
     const sent: NotebookProfileInput[] = [];
     const restored: NotebookProfileRestore[] = [];
-    fixture.componentInstance.save.subscribe(input => sent.push(input));
-    fixture.componentInstance.restore.subscribe(everywhere => restored.push(everywhere));
+    fixture.componentInstance.save.subscribe(change => {
+      if (change.profile) sent.push(change.profile);
+    });
+    fixture.componentInstance.save.subscribe(change => {
+      if (change.restore) restored.push(change.restore);
+    });
     click('Restablecer de cero');
     const [reset] = confirms();
     expect(reset.open()).toBe(true);
@@ -216,7 +223,9 @@ describe('NotebookSettingsDrawerComponent', () => {
   it('tells a conversation that inherits that only "Usar en todas" goes back to the base', () => {
     render({ profile: { ...saved, source: 'default' } });
     const restored: NotebookProfileRestore[] = [];
-    fixture.componentInstance.restore.subscribe(change => restored.push(change));
+    fixture.componentInstance.save.subscribe(change => {
+      if (change.restore) restored.push(change.restore);
+    });
     click('Restablecer de cero');
     const [reset] = confirms();
     expect(reset.message()).toContain('ya usa la configuración de todas tus conversaciones');
@@ -240,7 +249,9 @@ describe('NotebookSettingsDrawerComponent', () => {
   it('drops the default too when restarting the default conversation', () => {
     render({ inConversation: false, profile: { ...saved, source: 'default' } });
     const restored: NotebookProfileRestore[] = [];
-    fixture.componentInstance.restore.subscribe(everywhere => restored.push(everywhere));
+    fixture.componentInstance.save.subscribe(change => {
+      if (change.restore) restored.push(change.restore);
+    });
     click('Restablecer de cero');
     const [reset] = confirms();
     expect(reset.message()).toContain('el asistente vuelve a su configuración de base');
@@ -261,7 +272,9 @@ describe('NotebookSettingsDrawerComponent', () => {
   it('maps the switch to saving as the default, fixed on in the default conversation', () => {
     render();
     const sent: NotebookProfileInput[] = [];
-    fixture.componentInstance.save.subscribe(input => sent.push(input));
+    fixture.componentInstance.save.subscribe(change => {
+      if (change.profile) sent.push(change.profile);
+    });
     const toggle = fixture.debugElement.query(By.directive(GenericSwitch))
       .componentInstance as GenericSwitch;
     expect(toggle.label()).toBe('Usar en todas mis conversaciones');
@@ -280,26 +293,144 @@ describe('NotebookSettingsDrawerComponent', () => {
     expect(fixed.disabled()).toBe(true);
   });
 
-  it('shows the key in use and, until the backend can save it, the choice is off', () => {
-    render({ keySource: 'course', courseKeySummary: 'Interacciones 34/40 · créditos 12.50' });
+  /** The radio of a key option, by its value. */
+  const radio = (value: string): HTMLInputElement =>
+    [...body().querySelectorAll<HTMLInputElement>('input[type="radio"]')].find(
+      input => input.value === value,
+    )!;
+
+  function chooseKey(value: string): void {
+    radio(value).click();
+    fixture.detectChanges();
+  }
+
+  function saves(): NotebookSettingsChanges[] {
+    const changes: NotebookSettingsChanges[] = [];
+    fixture.componentInstance.save.subscribe(change => changes.push(change));
+    return changes;
+  }
+
+  const usable = {
+    keyChoiceEnabled: true,
+    hasOwnKey: true,
+    courseKeySummary: 'Interacciones 34/40 · créditos 12.50',
+  };
+
+  it('offers both keys with a usable own key, with its daily cap and "Tus keys"', () => {
+    render({ ...usable, keySource: 'student', ownDailyLimit: 200 });
     click('Key y modelo');
-    expect(text()).toContain('Key del curso');
     expect(text()).toContain('Interacciones 34/40 · créditos 12.50');
-    expect(text()).toContain('Mi key');
+    expect(text()).toContain('Sin interacciones del curso ni créditos · tope diario 200');
     expect(text()).toContain('Cambiar de key no reinicia tus interacciones del período.');
-    expect(text()).toContain('Pronto vas a poder elegir con qué key responde.');
-    // "Tus keys" only with the own key chosen.
-    expect(text()).not.toContain('Tus keys');
+    expect(text()).toContain('Tus keys');
+    expect(radio('student').checked).toBe(true);
+    expect(radio('student').getAttribute('aria-disabled')).not.toBe('true');
     expect(buttonNamed('Restablecer de cero')).toBeUndefined();
   });
 
-  it('shows "Tus keys" with the own key, and asks before leaving for the profile', () => {
+  it('says no cap when the backend does not tell the daily cap of the own key', () => {
+    render({ ...usable, keySource: 'course' });
+    click('Key y modelo');
+    expect(text()).toContain('Sin interacciones del curso ni créditos');
+    expect(text()).not.toContain('tope diario');
+  });
+
+  it('sends only the key when only the key changed, and both when the profile changed too', () => {
+    render({ ...usable, keySource: 'course', keyReason: 'CHOSEN_COURSE' });
+    const changes = saves();
+    click('Key y modelo');
+    chooseKey('student');
+    click('Guardar');
+    expect(changes).toEqual([{ key: 'student' }]);
+
+    fixture.destroy();
+    render({ ...usable, keySource: 'course' });
+    const both = saves();
+    click('Directo');
+    click('Key y modelo');
+    chooseKey('student');
+    click('Guardar');
+    expect(both).toHaveLength(1);
+    expect(both[0].key).toBe('student');
+    expect(both[0].profile?.tone).toBe('direct');
+  });
+
+  it('goes back to the key shown on opening: nothing is sent for it', () => {
+    render({ ...usable, keySource: 'student' });
+    const changes = saves();
+    click('Key y modelo');
+    chooseKey('course');
+    chooseKey('student');
+    click('Guardar');
+    expect(changes).toEqual([]);
+    expect(fixture.componentInstance.open()).toBe(false);
+  });
+
+  it.each([
+    [{ hasOwnKey: false, keyReason: 'NO_KEY' }, 'Todavía no cargaste una key en tu perfil.'],
+    [
+      { keyReason: 'PROVIDER_MISMATCH', courseProviders: 'Anthropic' },
+      'Tu key no sirve para el modelo de este curso. Necesitás una key de: Anthropic.',
+    ],
+    [{ keyReason: 'NO_COURSE_MODEL' }, 'El curso todavía no tiene un modelo para el cuaderno.'],
+    [{ keyReason: 'SWITCH_OFF' }, 'En este curso tu docente no permite usar keys propias.'],
+  ])('keeps the own key out of reach and says why: %o', (inputs, reason) => {
+    // Even a student who had chosen their key sees the course key, the one that answers.
+    render({ ...usable, keySource: 'student', ...inputs });
+    const changes = saves();
+    click('Key y modelo');
+    expect(text()).toContain(reason);
+    expect(radio('student').getAttribute('aria-disabled')).toBe('true');
+    expect(radio('course').checked).toBe(true);
+    expect(text()).toContain('Administrar mis keys');
+    chooseKey('student');
+    click('Guardar');
+    expect(changes).toEqual([]);
+  });
+
+  it('never leaves a failing own key on its own: it stays chosen until the student says', () => {
+    render({ ...usable, keySource: 'student', keyReason: 'KEY_FAILING' });
+    const changes = saves();
+    click('Key y modelo');
+    expect(radio('student').checked).toBe(true);
+    expect(text()).toContain('No responde');
+    expect(text()).toContain('Tu key no está respondiendo.');
+    expect(text()).toContain('Nunca cambiamos de key por vos.');
+    click('Guardar');
+    expect(changes).toEqual([]);
+
+    setOpen(true);
+    click('Key y modelo');
+    chooseKey('course');
+    expect(text()).not.toContain('Nunca cambiamos de key por vos.');
+    click('Guardar');
+    expect(changes).toEqual([{ key: 'course' }]);
+  });
+
+  it('only shows the key while the flag is off', () => {
+    render({ ...usable, keyChoiceEnabled: false, keySource: 'course' });
+    const changes = saves();
+    click('Key y modelo');
+    expect(text()).not.toContain('Pronto vas a poder elegir');
+    chooseKey('student');
+    click('Guardar');
+    expect(changes).toEqual([]);
+  });
+
+  it('opens on the key when asked, and saves the key with a profile that could not be read', () => {
+    render({ ...usable, keySource: 'student', startTab: 'key', profile: undefined });
+    const changes = saves();
+    expect(text()).toContain('Con qué key responde');
+    chooseKey('course');
+    click('Guardar');
+    expect(changes).toEqual([{ key: 'course' }]);
+  });
+
+  it('asks before leaving for the keys in the profile', () => {
     render({ keySource: 'student', hasOwnKey: true });
     let left = 0;
     fixture.componentInstance.manageKeys.subscribe(() => left++);
     click('Key y modelo');
-    expect(text()).toContain('Sin interacciones del curso ni créditos · tope diario 300');
-    expect(text()).toContain('Tus keys');
     click('Administrar mis keys');
     const leave = confirms()[1];
     expect(leave.open()).toBe(true);
@@ -308,18 +439,6 @@ describe('NotebookSettingsDrawerComponent', () => {
     expect(left).toBe(0);
     leave.confirmed.emit();
     expect(left).toBe(1);
-  });
-
-  it('lets the student choose the key once the flag is on', () => {
-    render({ keySource: 'course', hasOwnKey: true, keyChoiceEnabled: true });
-    click('Key y modelo');
-    expect(text()).not.toContain('Pronto vas a poder elegir');
-    const own = [...body().querySelectorAll<HTMLInputElement>('input[type="radio"]')].find(
-      input => input.value === 'student',
-    );
-    own?.click();
-    fixture.detectChanges();
-    expect(text()).toContain('Tus keys');
   });
 
   it('tells a profile that could not be read, and asks to read it again', () => {

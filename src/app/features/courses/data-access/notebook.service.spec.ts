@@ -26,6 +26,10 @@ class HttpStub {
     this.calls.push({ method: 'GET', url, options });
     return of({});
   }
+  getBlob(url: string, options?: RequestOptions): Observable<Blob> {
+    this.calls.push({ method: 'GET blob', url, options });
+    return of(new Blob());
+  }
   post(url: string, body: unknown, options?: RequestOptions): Observable<object> {
     this.calls.push({ method: 'POST', url, body, options });
     return of({});
@@ -41,10 +45,6 @@ class HttpStub {
   delete(url: string, options?: RequestOptions): Observable<object> {
     this.calls.push({ method: 'DELETE', url, options });
     return of({});
-  }
-  getBlob(url: string, options?: RequestOptions): Observable<Blob> {
-    this.calls.push({ method: 'GET', url, options });
-    return of(new Blob());
   }
 }
 
@@ -241,6 +241,28 @@ describe('NotebookService', () => {
     expect(http.calls.every(c => c.options?.context?.get(SKIP_ERROR_TOAST))).toBe(true);
   });
 
+  it('reads the original of an own file as a blob, quietly', () => {
+    const { http, service } = setup();
+    service.sourceFile('c1', 's 1').subscribe();
+    expect(http.calls.map(c => `${c.method} ${c.url}`)).toEqual([
+      'GET blob /llm/courses/c1/agent/notebook/sources/s%201/file',
+    ]);
+    expect(http.calls[0].options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('chooses the key with PUT .../key, quiet and traced', () => {
+    const { http, service } = setup();
+    service.setKeyChoice('c 1', 'course').subscribe();
+    expect(http.calls.map(c => `${c.method} ${c.url}`)).toEqual([
+      'PUT /llm/courses/c%201/agent/notebook/key',
+    ]);
+    expect(http.calls[0].body).toEqual({ source: 'course' });
+    const headers = http.calls[0].options?.headers as Record<string, string>;
+    expect(headers['traceparent']).toMatch(/^00-/);
+    expect(headers['X-Request-Id']).toBeTruthy();
+    expect(http.calls[0].options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
   it('reads, saves and resets the default profile or the one of a conversation', () => {
     const { http, service } = setup();
     const conversation = signal<string | undefined>(undefined);
@@ -292,7 +314,7 @@ describe('NotebookService', () => {
       'GET /llm/courses/c1/agent/notebook/messages/m1/summary-plan',
       'PUT /llm/courses/c1/agent/notebook/messages/m1/summary-plan',
       'POST /llm/courses/c1/agent/notebook/messages/m1/summary-pdf',
-      'GET /llm/courses/c1/agent/notebook/sources/s1/file',
+      'GET blob /llm/courses/c1/agent/notebook/sources/s1/file',
     ]);
     expect(http.calls[1].body).toEqual(planInput);
     expect(http.calls[2].body).toEqual(pdfReq);
