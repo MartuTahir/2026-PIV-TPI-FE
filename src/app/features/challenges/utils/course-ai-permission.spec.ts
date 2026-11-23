@@ -5,6 +5,7 @@ import {
   CohortContextAiState,
   cohortContextAiPermission,
   courseAiPermission,
+  courseAiUnreadable,
 } from './course-ai-permission';
 
 describe('courseAiPermission', () => {
@@ -156,5 +157,53 @@ describe('courseAiPermission', () => {
         'none',
       );
     });
+  });
+});
+
+describe('courseAiUnreadable', () => {
+  const cohort = (id: string, aiEnabled?: boolean): CourseCohortDetail => ({
+    id,
+    courseBaseId: 'base-1',
+    courseBaseName: 'Course 1',
+    status: 'ACTIVE',
+    startDate: '2026-01-01',
+    endDate: '2026-12-31',
+    aiEnabled,
+  });
+
+  it('is true when the read of the course failed', () => {
+    expect(courseAiUnreadable('c-1', { loading: false, error: 'boom', value: undefined })).toBe(
+      true,
+    );
+  });
+
+  it('is true when the course came back without saying whether it has AI', () => {
+    expect(courseAiUnreadable('c-1', { loading: false, error: null, value: cohort('c-1') })).toBe(
+      true,
+    );
+  });
+
+  it('is false while it is read, or when it says whether it has AI', () => {
+    expect(courseAiUnreadable('c-1', { loading: true, error: 'boom', value: undefined })).toBe(
+      false,
+    );
+    expect(
+      courseAiUnreadable('c-1', { loading: false, error: null, value: cohort('c-1', false) }),
+    ).toBe(false);
+    expect(
+      courseAiUnreadable('c-1', { loading: false, error: null, value: cohort('c-1', true) }),
+    ).toBe(false);
+  });
+
+  it('is false without a course, or with another course in context', () => {
+    expect(courseAiUnreadable(null, { loading: false, error: 'boom', value: undefined })).toBe(
+      false,
+    );
+    expect(courseAiUnreadable('c-1', { loading: false, error: null, value: undefined })).toBe(
+      false,
+    );
+    expect(courseAiUnreadable('c-1', { loading: false, error: null, value: cohort('c-2') })).toBe(
+      false,
+    );
   });
 });

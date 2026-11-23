@@ -98,7 +98,7 @@
         [attr.tabindex]="canRemove() ? null : 0"
       >
         @for (item of prizes(); track item.id; let index = $index) {
-          <li class="prize-row" [class.is-blocked]="!!item.blockedReason">
+          <li class="prize-row">
             <app-item-art
               [kind]="item.kind"
               [tier]="item.icon.shape"
@@ -107,9 +107,6 @@
             />
             <span class="prize-text">
               <span class="prize-name">{{ item.name }}</span>
-              @if (item.blockedReason) {
-                <span class="prize-blocked">{{ blockedText(item) }}</span>
-              }
             </span>
             <generic-badge
               size="sm"

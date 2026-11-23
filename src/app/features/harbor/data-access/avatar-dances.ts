@@ -50,14 +50,32 @@ export const AVATAR_DANCES = [
 ] as const;
 
 export type AvatarDanceId = (typeof AVATAR_DANCES)[number]['id'];
+/** Hidden in the selector. Saved avatars with these IDs use the default dance. */
+const RETIRED_DANCES: readonly AvatarDanceId[] = [
+  'six-seven',
+  'belgrano-pirata',
+  'samba',
+  'salsa',
+  'guitar',
+  'fishing',
+  'goalkeeper-kick',
+  'soccer-header',
+  'shooting',
+];
+export const SELECTABLE_AVATAR_DANCES = AVATAR_DANCES.filter(
+  dance => !RETIRED_DANCES.includes(dance.id),
+);
+export function isSelectableAvatarDanceId(value: unknown): value is AvatarDanceId {
+  return SELECTABLE_AVATAR_DANCES.some(dance => dance.id === value);
+}
 /** Invalidates cached clips after changing the offline retargeting/contact correction. */
 export const AVATAR_ANIMATION_REVISION = 'contact-3';
-export const DEFAULT_AVATAR_DANCE: AvatarDanceId = 'samba';
+export const DEFAULT_AVATAR_DANCE: AvatarDanceId = 'thriller';
 
 export function isAvatarDanceId(value: unknown): value is AvatarDanceId {
   return AVATAR_DANCES.some(dance => dance.id === value);
 }
 
 export function sanitizeAvatarDance(value: unknown): AvatarDanceId {
-  return isAvatarDanceId(value) ? value : DEFAULT_AVATAR_DANCE;
+  return isSelectableAvatarDanceId(value) ? value : DEFAULT_AVATAR_DANCE;
 }

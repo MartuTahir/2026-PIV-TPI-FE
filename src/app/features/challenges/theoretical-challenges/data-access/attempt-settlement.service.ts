@@ -54,7 +54,7 @@ import {
   AttemptEconomicBreakdownService,
   LIST_ECONOMIC_BREAKDOWN_OPTIONS,
 } from '../../data-access/attempt-economic-breakdown.service';
-import { ITEM_RECAP_KINDS } from '../../data-access/node-feedback.service';
+import { ITEM_RECAP_KINDS, officialScoreOf } from '../../data-access/node-feedback.service';
 import {
   SETTLEMENT_READ_TIMEOUT_MS,
   SETTLEMENT_WINDOW_MS,
@@ -158,6 +158,11 @@ export interface AttemptFacts {
   limitSeconds?: number | null;
   /** Cohort Motor names for the attempt, which owns its Accounting account; null when it does not say. */
   courseId: string | null;
+  /**
+   * N-05: the official grade on 100, rounded as the challenge says; null while Motor hides it or
+   * keeps it on another scale.
+   */
+  officialScore?: number | null;
 }
 
 /** What the ledgers say about the lives of the attempt, next to the account change. */
@@ -359,7 +364,19 @@ export function factsOf(motor: MotorAttemptResult): AttemptFacts {
       typeof motor.resolutionDurationSeconds === 'number' ? motor.resolutionDurationSeconds : null,
     limitSeconds: limitSecondsOf(motor.timeLimitMinutes),
     courseId: motor.courseId ?? null,
+    // Only when Motor gives it: a hidden or not yet graded score leaves the field out.
+    ...officialScoreField(motor),
   };
+}
+
+/**
+ * N-05: the official grade of the attempt, as a field of its facts.
+ * @param motor Motor's answer for the attempt
+ * @returns `officialScore` when Motor gives one on 100, else nothing
+ */
+function officialScoreField(motor: MotorAttemptResult): Pick<AttemptFacts, 'officialScore'> {
+  const official = officialScoreOf({ score: motor.score, maxScore: Number(motor.maxScore ?? 100) });
+  return official === null ? {} : { officialScore: official };
 }
 
 /**
@@ -1041,12 +1058,17 @@ export class AttemptSettlementService {
         maxCharges: owned?.maxCharges ?? null,
       };
     };
-    const reserved = current.reservedItems ?? [];
-    const legacyItems: AttemptItemsView = {
-      consumed: reserved.filter(spent).map(drawn),
-      kept: reserved.filter(item => !spent(item)).map(drawn),
-      pending: false,
-    };
+    const reserved = current.reservedItems;
+    // Only an explicit list from Motor says which items were used (an empty one: none). Without
+    // `reservedItems` the items are unknown, not none, so the summary must not say the student
+    // entered without items.
+    const legacyItems: AttemptItemsView | undefined = reserved
+      ? {
+          consumed: reserved.filter(spent).map(drawn),
+          kept: reserved.filter(item => !spent(item)).map(drawn),
+          pending: false,
+        }
+      : undefined;
     // A timeout still carries what is known, so the summary marks only what is missing. Motor hides
     // the experience with the grade (null): that is not "no XP", so it stays absent, unconfirmed.
     const timedOut = (reason?: 'unconfirmed'): AttemptSettlementTimeout => ({

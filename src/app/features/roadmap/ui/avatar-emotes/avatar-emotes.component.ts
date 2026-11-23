@@ -56,7 +56,7 @@ const EMOTE_ICONS: Record<AvatarDanceId, string> = {
   'six-seven': '🤷',
   samba: '💃',
   thriller: '🧟',
-  twerk: '🍑',
+  twerk: '🕺',
   breakdance: '🤸',
   'thriller-3': '🧟‍♂️',
   'thriller-4': '👻',

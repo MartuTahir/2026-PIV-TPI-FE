@@ -86,7 +86,7 @@
 }
 
 /* --control-disabled-opacity is scoped to .tpi-control in kit.css, so 0.45 matches the kit fallback. */
-.type-grid[inert] {
+.type-grid[inert]:not(.is-readonly) {
   opacity: var(--control-disabled-opacity, 0.45);
 }
 

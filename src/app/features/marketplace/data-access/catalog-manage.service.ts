@@ -48,6 +48,8 @@ interface RawManageOffer {
   courseId: string;
   templateId: string;
   itemType: ItemType;
+  /** ROBOT_SKIN only: the skin the offer sells. */
+  robotSkinId?: string | null;
   name: string;
   description?: string | null;
   coinPrice: number;
@@ -133,6 +135,8 @@ export function mapConfiguration(
       };
     case 'AI_CREDITS':
       return { itemType, creditsQuantity: raw.creditsQuantity ?? 0 };
+    case 'ROBOT_SKIN':
+      return { itemType };
   }
 }
 
@@ -143,6 +147,7 @@ export function mapOffer(raw: RawManageOffer): CourseCatalogManageOffer {
     courseId: raw.courseId,
     templateId: raw.templateId,
     itemType: raw.itemType,
+    robotSkinId: raw.robotSkinId ?? undefined,
     customName: raw.name,
     customDescription: raw.description ?? undefined,
     coinPrice: raw.coinPrice,
@@ -164,7 +169,12 @@ export function mapOffer(raw: RawManageOffer): CourseCatalogManageOffer {
     ),
     icon: itemIconOf(raw.itemType, raw, raw.configuration),
     effectSummary: raw.configuration.effectSummary,
-    packagesAvailable: raw.packagesAvailable ?? raw.configuration.packagesAvailable ?? undefined,
+    // An explicit null at the root means LLM could not be asked: keep it unknown rather than
+    // falling back to a stale count in the configuration.
+    packagesAvailable:
+      raw.packagesAvailable !== undefined
+        ? (raw.packagesAvailable ?? undefined)
+        : raw.configuration.packagesAvailable,
     capacityPoolId: raw.capacityPoolId,
     updatedAt: raw.updatedAt,
   };

@@ -4,7 +4,7 @@ import { HttpContext, HttpErrorResponse, HttpResourceRef } from '@angular/common
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { Observable, of } from 'rxjs';
+import { Observable } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
@@ -21,6 +21,8 @@ import { CsatKpi } from './csat-kpi.models';
 import {
   KpiDashboardService,
   KPI_ENDPOINT,
+  courseKpiPageBody,
+  toCourseKpiPage,
   KPI_EXPORT_EXTENSIONS,
   PLATFORM_KPIS_EXPORT_ENDPOINT,
   courseKpisExportEndpoint,
@@ -181,6 +183,27 @@ describe('KpiDashboardService', () => {
     expect(service.courseKpis()).toEqual([]);
   });
 
+  describe('page of the KPIs by course', () => {
+    it('leaves out the ids and the sort when the screen asks for every course in its order', () => {
+      expect(courseKpiPageBody({ courseIds: null, sort: null, page: 0, size: 20 })).toEqual({
+        page: 0,
+        size: 20,
+      });
+    });
+
+    it('reads the items and the total of the page envelope', () => {
+      expect(toCourseKpiPage({ content: [COURSE_KPI], totalElements: 31 })).toEqual({
+        items: [COURSE_KPI],
+        total: 31,
+      });
+    });
+
+    it('reads a malformed envelope as an empty page, counting what it has', () => {
+      expect(toCourseKpiPage(null)).toEqual({ items: [], total: 0 });
+      expect(toCourseKpiPage({ content: [COURSE_KPI] })).toEqual({ items: [COURSE_KPI], total: 1 });
+    });
+  });
+
   describe('KPI export (HU22)', () => {
     it('builds the export endpoint of a course, encoding its id', () => {
       expect(courseKpisExportEndpoint('CURS-101')).toBe(
@@ -207,39 +230,6 @@ describe('KpiDashboardService', () => {
       expect(kpiExportFileName('course', 'CSV', new Date(2026, 0, 5))).toBe(
         'kpis-curso_20260105.csv',
       );
-    });
-
-    it('asks for the file of a course with the format and no dates', () => {
-      httpService.getBlobMock.mockReturnValue(of(new Blob(['data'], { type: 'application/pdf' })));
-
-      service.downloadKpisExport('CURS-101', 'PDF');
-
-      expect(httpService.getBlobMock).toHaveBeenCalledWith(
-        '/backoffice/reports/courses/CURS-101/kpis/export',
-        expect.objectContaining({ params: { format: 'PDF' } }),
-      );
-    });
-
-    it('asks for the platform file when there is no course', () => {
-      httpService.getBlobMock.mockReturnValue(of(new Blob(['data'], { type: 'text/csv' })));
-
-      service.downloadKpisExport(null, 'XLSX');
-
-      expect(httpService.getBlobMock).toHaveBeenCalledWith(
-        '/backoffice/reports/platform/kpis/export',
-        expect.objectContaining({ params: { format: 'XLSX' } }),
-      );
-    });
-
-    it('downloads without the global toast: the page words a failure, a refused one included', () => {
-      httpService.getBlobMock.mockReturnValue(of(new Blob(['data'], { type: 'text/csv' })));
-
-      service.downloadKpisExport(null, 'CSV');
-
-      const options = vi.mocked(httpService.getBlobMock).mock.calls[0][1] as {
-        context?: HttpContext;
-      };
-      expect(options.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
   });
 });

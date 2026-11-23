@@ -298,7 +298,7 @@ Reference the issue numbers in the `TODO(ui-kit#N)` comments.
 ### C — challenges (27)
 
 - `challenges/pages/challenge-create-page/challenge-create-page.component.ts`
-- `challenges/pages/challenge-detail-page/challenge-detail-page.component.ts`
+- `challenges/pages/challenge-detail-page/challenge-detail-page.component.ts` (removed on 2026-11-22: challenges are edited in the course node wizard)
 - `challenges/pages/challenge-library-page/challenge-library-page.component.ts`
 - `challenges/pages/challenge-list-page/challenge-list-page.component.ts`
 - `challenges/pages/challenge-marketplace-page/challenge-marketplace-page.component.ts`
@@ -319,7 +319,7 @@ Reference the issue numbers in the `TODO(ui-kit#N)` comments.
 - `challenges/theoretical-challenges/pages/integrity-review-detail-page/integrity-review-detail-page.component.ts`
 - `challenges/theoretical-challenges/pages/integrity-review-page/integrity-review-page.component.ts`
 - `challenges/theoretical-challenges/pages/manual-correction-page/manual-correction-page.component.ts`
-- `challenges/theoretical-challenges/pages/my-quizzes-page/my-quizzes-page.component.ts`
+- `challenges/theoretical-challenges/pages/my-quizzes-page/my-quizzes-page.component.ts` (removed on 2026-11-22: `/challenges/theoretical/quizzes` redirects to the course)
 - `challenges/theoretical-challenges/pages/question-editor-page/question-editor-page.component.ts`
 - `challenges/theoretical-challenges/pages/question-generator-page/question-generator-page.component.ts` · tabs
 - `challenges/theoretical-challenges/pages/quiz-preview-page/quiz-preview-page.component.ts`

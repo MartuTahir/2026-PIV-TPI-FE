@@ -10,9 +10,12 @@ import {
 } from '@angular/core';
 
 import {
+  GenericButton,
   GenericButtonStyle,
   GenericCheckbox,
+  GenericIcon,
   GenericInput,
+  GenericPopover,
   GenericSearchField,
 } from '@2026-p4-fe/ui';
 
@@ -36,20 +39,29 @@ export const SEARCH_DEBOUNCE_MS = 300;
 /** Value of the "all categories" chip. Kept for links that still say every category. */
 export const ALL_CATEGORIES = 'ALL';
 
-/** The six category tabs, shared by the bell and the history page. */
+/** The category tabs, shared by the bell and the history page. */
 export const FILTER_TABS = NOTIFICATION_FILTER_TABS;
 
 /**
  * Filters of the notification history.
  *
- * `compact` is the bell: the six category tabs, full width.
- * `full` is the history page: a short search, the tabs and "No leídas" on one line, then the
- * date range on the next line, as wide as the tabs.
+ * `compact` is the bell: the category tabs, full width.
+ * `full` is the history page: the category tabs on one row; below them the search, the funnel that
+ * opens the date range, "No leídas" and the mark-all action on one line.
  * It only emits the new filters; the owner decides what to load.
  */
 @Component({
   selector: 'app-notification-filters',
-  imports: [GenericButtonStyle, GenericCheckbox, GenericInput, GenericSearchField, TPipe],
+  imports: [
+    GenericButton,
+    GenericButtonStyle,
+    GenericCheckbox,
+    GenericIcon,
+    GenericInput,
+    GenericPopover,
+    GenericSearchField,
+    TPipe,
+  ],
   templateUrl: './notification-filters.component.html',
   styleUrl: './notification-filters.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -65,9 +77,13 @@ export class NotificationFiltersComponent {
   readonly variant = input<'compact' | 'full'>('full');
   /** Whether the full version carries its own clear button; a host with a results bar hides it. */
   readonly showClear = input(true);
+  /** Whether there are unread notices to mark; the action is disabled when there are none. */
+  readonly markAllDisabled = input(false);
 
   /** New filters picked by the user. */
   readonly filtersChange = output<NotificationFilters>();
+  /** The person asked to mark every notice as read. */
+  readonly markAllRead = output<void>();
 
   /** Search box text, ahead of the debounced filter it turns into. */
   protected readonly query = linkedSignal(() => this.filters().q);
@@ -105,7 +121,7 @@ export class NotificationFiltersComponent {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.cancelSearch());
-    // The catalog is still passed in; the six tabs no longer follow it.
+    // The catalog is still passed in; the tabs no longer follow it.
     void this.categories;
     void this.showClear;
   }

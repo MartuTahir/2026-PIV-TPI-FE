@@ -24,6 +24,7 @@ import {
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { HelpHintBesideTitleDirective } from '../../../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { CardErrors, countCardErrors } from '../../data-access/cards/card-validation';
 import { TestCardPatch } from '../../data-access/cards/cards.store-slice';
@@ -93,6 +94,7 @@ const ERROR_KEYS: {
     GenericProgress,
     GenericSelect,
     GenericTitle,
+    HelpHintBesideTitleDirective,
     HelpHintComponent,
     TPipe,
     ValidationErrorsComponent,
@@ -282,7 +284,10 @@ export class TestCardComponent {
     if (rawPoints === null) {
       return this.i18n.t('autoGrading.cards.pointsUnset');
     }
-    return this.i18n.t('autoGrading.cardUi.weight', { n: Number(rawPoints.toFixed(2)) });
+    const n = new Intl.NumberFormat(this.i18n.lang(), { maximumFractionDigits: 2 }).format(
+      rawPoints,
+    );
+    return this.i18n.t('autoGrading.cardUi.weight', { n });
   });
 
   readonly scoringText = computed(() => {

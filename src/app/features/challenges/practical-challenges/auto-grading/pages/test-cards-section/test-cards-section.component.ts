@@ -69,7 +69,7 @@ import {
 import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 import { BulkApplyDialogComponent } from '../../ui/bulk-apply-dialog/bulk-apply-dialog.component';
 import { ByClassDialogComponent } from '../../ui/by-class-dialog/by-class-dialog.component';
-import { ImportDrawerComponent } from '../../ui/import-drawer/import-drawer.component';
+import { ImportModalComponent } from '../../ui/import-modal/import-modal.component';
 import { TestCardComponent } from '../../ui/test-card/test-card.component';
 import { TestListFilterComponent } from '../../ui/test-list-filter/test-list-filter.component';
 import { TestTotalsComponent } from '../../ui/test-totals/test-totals.component';
@@ -123,7 +123,7 @@ const KNOWN_CARD_TYPE_IDS: ReadonlySet<string> = new Set(['class', 'methods']);
     GenericText,
     GenericTitle,
     HelpHintComponent,
-    ImportDrawerComponent,
+    ImportModalComponent,
     TestCardComponent,
     TestListFilterComponent,
     TestTotalsComponent,
@@ -363,6 +363,7 @@ export class TestCardsSectionComponent {
   readonly moreItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
     const full = this.store.cards().length >= MAX_TESTS;
+    const noTree = this.treeStatus() !== 'tree';
     const prefix = 'autoGrading.listTools.addMenu.';
     return [
       {
@@ -374,8 +375,8 @@ export class TestCardsSectionComponent {
       },
       {
         id: 'import',
-        label: this.i18n.t(prefix + (full ? 'importMax' : 'import')),
-        disabled: full,
+        label: this.i18n.t(prefix + (full ? 'importMax' : noTree ? 'importNoTree' : 'import')),
+        disabled: full || noTree,
       },
     ];
   });
@@ -604,16 +605,6 @@ export class TestCardsSectionComponent {
     this.markUndoBaseline();
   }
 
-  /**
-   * Rescales the weights to add up to 100 keeping their proportions, as one undoable step.
-   * @param points weight of each card in order
-   */
-  onAdjust(points: readonly number[]): void {
-    this.rememberForUndo(this.i18n.t('autoGrading.listTools.undo.adjust'));
-    this.store.setPoints(points);
-    this.markUndoBaseline();
-  }
-
   // --- List tools ------------------------------------------------------------------------------
 
   /**
@@ -713,6 +704,7 @@ export class TestCardsSectionComponent {
       updates.map(row => ({
         uid: row.existingCardUid!,
         patch: {
+          typeId: METHODS_CARD_TYPE,
           name: row.name,
           className: row.className,
           methods: [...row.methods],

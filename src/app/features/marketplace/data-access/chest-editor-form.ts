@@ -600,16 +600,14 @@ export function resuggestChestRarities(
 }
 
 /**
- * Validates the "prizes" step: at least one prize and at most {@link MAX_CHEST_PRIZES}, and no
- * saved prize that has to be replaced (`savedChestPrizeBlock`, judged by its saved copy).
+ * Validates the "prizes" step: at least one prize and at most {@link MAX_CHEST_PRIZES}. Any offer
+ * tpi-market lists can be a prize, timed boosts included.
  * @param form the editor state
- * @param blockedPrizeNames names of the prizes that cannot stay, in their order
  * @param i18n translation port; without it the keys are returned
  * @returns the step errors
  */
 export function validateChestPrizesStep(
   form: ChestEditorFormValue,
-  blockedPrizeNames: readonly string[] = [],
   i18n?: I18nPort | null,
 ): ChestPrizesStepErrors {
   const t = (key: string, params?: Record<string, string | number>): string =>
@@ -620,13 +618,6 @@ export function validateChestPrizesStep(
   if (form.prizes.length > MAX_CHEST_PRIZES) {
     return {
       prizes: t('marketplace.chests.editor.errors.prizesTooMany', { max: MAX_CHEST_PRIZES }),
-    };
-  }
-  if (blockedPrizeNames.length > 0) {
-    return {
-      prizes: t('marketplace.chests.editor.errors.prizesBlocked', {
-        names: blockedPrizeNames.join(', '),
-      }),
     };
   }
   return {};

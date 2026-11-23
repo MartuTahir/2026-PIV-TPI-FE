@@ -20,6 +20,8 @@ import {
 } from '../../../../courses/data-access/pending-corrections.service';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
+import { AppealQueueService } from '../../data-access/appeal-queue.service';
+import type { PendingAppeal } from '../../data-access/appeal.models';
 import type { PendingCorrection as QueueAnswer } from '../../data-access/manual-correction.models';
 import { KeyTermsEditorComponent } from '../../ui/key-terms-editor/key-terms-editor.component';
 import {
@@ -36,6 +38,15 @@ const NAMES_URL = '/api/users/profile/mini/by-ids';
  * The review as the back sends it (snake_case, TeacherAttemptReviewResponse): two open answers of
  * 50 points each, on 100. Each question with a manual correction gets its id in `corrections`.
  */
+/** O-2: the pending appeals of the challenge; none unless a test says so. */
+const pendingAppeals = signal<PendingAppeal[] | undefined>([]);
+const appealQueue = {
+  pending: (): { hasValue: () => boolean; value: typeof pendingAppeals } => ({
+    hasValue: (): boolean => pendingAppeals() !== undefined,
+    value: pendingAppeals,
+  }),
+};
+
 const reviewBody = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
   attempt_id: 'att-1',
   status: 'GRADED',
@@ -238,12 +249,14 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     cohortValue.set({ id: 'cohort-1' });
     canWriteValue.set(true);
     cohortError.set(null);
+    pendingAppeals.set([]);
     TestBed.configureTestingModule({
       imports: [TeacherAttemptDetailPageComponent],
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
         { provide: ManualCorrectionService, useValue: manualCorrection },
+        { provide: AppealQueueService, useValue: appealQueue },
         {
           provide: CohortContextFacade,
           useValue: {
@@ -1264,6 +1277,33 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     http.match(() => true);
   });
 
+  describe('O-2: an answer with an appeal the professor has not resolved', () => {
+    const appeal = (correctionId: string): PendingAppeal =>
+      ({ appealId: `a-${correctionId}`, correctionId }) as PendingAppeal;
+
+    it('says so and links to the appeals of the course', async () => {
+      pendingAppeals.set([appeal('c-2'), appeal('other-attempt')]);
+      create();
+      fixture.componentRef.setInput('attemptId', 'att-1');
+      fixture.componentRef.setInput('cohortId', 'cohort-1');
+      fixture.detectChanges();
+      await answerPending();
+
+      expect(text()).toContain('Una respuesta de este intento tiene una apelación sin resolver.');
+      const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+        'a[href="/courses/cohort-1/grades/appeals"]',
+      );
+      expect(link?.textContent).toContain('Ir a Apelaciones');
+    });
+
+    it('says nothing when no answer of the attempt was appealed', async () => {
+      pendingAppeals.set([appeal('other-attempt')]);
+      await open();
+
+      expect(text()).not.toContain('Apelación pendiente');
+    });
+  });
+
   describe('a professor who can only read in the course', () => {
     it('sees the delivery and its history, with nothing to type in and nothing to send', async () => {
       canWriteValue.set(false);
@@ -1337,13 +1377,22 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       submittedAt: null,
     });
     const scope = { cohortId: 'cohort-1', challenges: [], students: new Map<string, string>() };
+    const pendingQuery = {
+      cohortId: 'cohort-1',
+      page: 0,
+      size: 20,
+      sort: 'submitted_at_asc' as const,
+      challengeIds: [],
+      studentIds: [],
+      matchAny: false,
+    };
     const bar = (): Element | null =>
       (fixture.nativeElement as HTMLElement).querySelector('app-pending-correction-bar nav');
 
     /** The bar re-reads the pending list; answer it from memory so no request leaves the test. */
     const stubPendingRead = (): void => {
-      vi.spyOn(TestBed.inject(PendingCorrectionsService), 'load').mockReturnValue(
-        of({ items: [pending('att-1'), pending('att-2')], failedChallenges: 0 }),
+      vi.spyOn(TestBed.inject(PendingCorrectionsService), 'page').mockReturnValue(
+        of({ items: [pending('att-1'), pending('att-2')], total: 2 }),
       );
     };
 
@@ -1357,7 +1406,12 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       stubPendingRead();
       await open();
 
-      TestBed.inject(PendingCorrectionQueue).start(scope, [pending('att-1'), pending('att-2')]);
+      TestBed.inject(PendingCorrectionQueue).start(
+        scope,
+        pendingQuery,
+        [pending('att-1'), pending('att-2')],
+        2,
+      );
       fixture.detectChanges();
 
       expect(bar()?.textContent).toContain('Pendiente 1 de 2');
@@ -1367,7 +1421,12 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       stubPendingRead();
       await open();
 
-      TestBed.inject(PendingCorrectionQueue).start(scope, [pending('att-8'), pending('att-9')]);
+      TestBed.inject(PendingCorrectionQueue).start(
+        scope,
+        pendingQuery,
+        [pending('att-8'), pending('att-9')],
+        2,
+      );
       fixture.detectChanges();
 
       expect(bar()).toBeNull();

@@ -2,12 +2,13 @@ import { signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ToastService } from '../../../../core/services/toast.service';
+import { ResourceInvalidationService } from '../../../../core/realtime/resource-invalidation.service';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
@@ -92,6 +93,7 @@ describe('CohortGradesPageComponent', () => {
   let prefetchedQueries: GradebookPageQuery[];
   let cacheClearedCount: number;
   let cacheResetCount: number;
+  let watched: { scope: () => unknown; onChange: () => void } | undefined;
   const saveBlob = vi.fn<(blob: Blob, filename: string) => void>();
   const showToast = vi.fn();
   const toastSuccess = vi.fn();
@@ -120,6 +122,19 @@ describe('CohortGradesPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        {
+          provide: ResourceInvalidationService,
+          useValue: {
+            watch: (
+              _resource: string,
+              scope: () => unknown,
+              onChange: () => void,
+            ): (() => void) => {
+              watched = { scope, onChange };
+              return () => undefined;
+            },
+          },
+        },
         {
           provide: PermissionsService,
           useValue: {
@@ -612,6 +627,19 @@ describe('CohortGradesPageComponent', () => {
     expect(fixture.componentInstance.shownColumns().map(c => c.challengeId)).toEqual(['c1']);
   });
 
+  it('sends the recalculation back to this grades page, filters included', async () => {
+    await render();
+    fixture.componentInstance.setChallengeFilter('c1');
+    fixture.detectChanges();
+
+    const link = fixture.componentInstance.recalculationLink();
+    expect(link).not.toBeNull();
+    const url = TestBed.inject(Router).serializeUrl(link!);
+    expect(url).toContain('/challenges/practical/recalculation/c1');
+    expect(url).toContain('returnTo=grades');
+    expect(decodeURIComponent(url)).toContain('returnUrl=' + TestBed.inject(Router).url);
+  });
+
   it('calculates drawer counter with global position across page boundaries', async () => {
     loadPage = () =>
       of(
@@ -956,11 +984,9 @@ describe('CohortGradesPageComponent', () => {
   });
 
   describe('background refresh', () => {
-    const REFRESH_MS = 15_000;
-    let visibility: DocumentVisibilityState;
-
-    const tick = async (ms = REFRESH_MS): Promise<void> => {
-      vi.advanceTimersByTime(ms);
+    /** The engine reports a change in the attempts of the course. */
+    const tick = async (): Promise<void> => {
+      watched?.onChange();
       await fixture.whenStable();
       fixture.detectChanges();
     };
@@ -970,51 +996,38 @@ describe('CohortGradesPageComponent', () => {
       for (let i = 0; i < 10; i++) await Promise.resolve();
       fixture.detectChanges();
     };
-    const tickWhileReading = async (ms = REFRESH_MS): Promise<void> => {
-      vi.advanceTimersByTime(ms);
+    const tickWhileReading = async (): Promise<void> => {
+      watched?.onChange();
       await flush();
     };
 
-    beforeEach(() => {
-      visibility = 'visible';
-      Object.defineProperty(document, 'visibilityState', {
-        configurable: true,
-        get: () => visibility,
-      });
-      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    });
-
-    afterEach(() => {
-      vi.useRealTimers();
-      Reflect.deleteProperty(document, 'visibilityState');
-    });
-
-    it('reads the grades again every 15 seconds, dropping the pages it kept first', async () => {
+    it('reloadsTheSamePageOnInvalidation', async () => {
       await render();
+      expect(watched?.scope()).toEqual({ courseId: 'cohort-1' });
+      fixture.componentInstance.page.set(1);
+      fixture.detectChanges();
+      await fixture.whenStable();
       const reads = queryHistory.length;
       const cleared = cacheClearedCount;
 
       await tick();
 
-      expect(queryHistory.length).toBe(reads + 1);
+      // The pages the service kept are dropped first, or the reload would return the old one.
       expect(cacheClearedCount).toBe(cleared + 1);
+      expect(queryHistory.length).toBe(reads + 1);
+      expect(queryHistory.at(-1)).toEqual(queryHistory.at(-2));
+      expect(queryHistory.at(-1)?.page).toBe(1);
     });
 
-    it('reads nothing while the tab is hidden, and reads at once when it is shown again', async () => {
-      const host = await render();
-      const reads = queryHistory.length;
+    it('noPollingTimerIsRegistered', async () => {
+      const interval = vi.spyOn(globalThis, 'setInterval');
+      await render();
+      await tick();
 
-      visibility = 'hidden';
-      await tick(REFRESH_MS * 2);
-      expect(queryHistory.length).toBe(reads);
-
-      visibility = 'visible';
-      document.dispatchEvent(new Event('visibilitychange'));
-      await fixture.whenStable();
-      fixture.detectChanges();
-
-      expect(queryHistory.length).toBe(reads + 1);
-      expect(host.querySelector('.results')).not.toBeNull();
+      // Frame-rate timers (about 16 ms) come from the UI kit; a poll would be seconds long.
+      const polls = interval.mock.calls.filter(([, delay]) => Number(delay ?? 0) >= 1000);
+      expect(polls).toEqual([]);
+      interval.mockRestore();
     });
 
     it('does not pile up reads while one is still running', async () => {

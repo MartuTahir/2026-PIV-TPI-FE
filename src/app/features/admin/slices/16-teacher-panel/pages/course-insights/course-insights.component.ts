@@ -148,8 +148,11 @@ export class TeacherPanelCourseInsightsComponent {
     { equal: samePlan },
   );
 
-  /** Run behind "hardest challenges": rates, average time and students by challenge. */
-  readonly challengesRun = this.reports.runResource(() => this.plan()?.challenges);
+  /**
+   * Run behind "hardest challenges": rates, average time and students by challenge. One page: the
+   * Backoffice ranks every challenge of the course and answers only the hardest ones.
+   */
+  readonly challengesRun = this.reports.runPageResource(() => this.plan()?.challenges);
 
   /** Run behind "weekly participation": students, attempts and pace by week. */
   readonly weeklyRun = this.reports.runResource(() => this.plan()?.weekly);
@@ -173,7 +176,9 @@ export class TeacherPanelCourseInsightsComponent {
    */
   protected readonly noChallengeQualifies = computed(() => {
     const answer = answerOf(this.challengesRun);
-    return !!answer && answer.rows.length > 0 && this.hardest()?.length === 0;
+    // The run counts every challenge before the ranking keeps only the hard ones.
+    const computedRows = answer?.unfilteredElements ?? answer?.rows.length ?? 0;
+    return !!answer && computedRows > 0 && this.hardest()?.length === 0;
   });
 
   protected readonly challengesStatus = computed<InsightStatus>(() => {

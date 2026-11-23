@@ -44,7 +44,7 @@ import {
   readPersistedViewMode,
 } from '../../../../core/utils/persisted-view-mode.util';
 
-const VIEW_KEY = 'tpi.view.marketplace.cohorts';
+const VIEW_KEY = 'tpi.view.marketplace';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { DEFAULT_HEADING, DEFAULT_SUBTITLE } from './catalog-manage-list-headings';
 
@@ -213,7 +213,7 @@ const SCOPE_VALUES = ['active', 'all'] as const;
               }
             </div>
 
-            @if (totalElements() > pageSizeOptions()[0]) {
+            @if (totalElements() > 0) {
               <generic-pagination
                 appAnnouncePagination
                 class="pagination"

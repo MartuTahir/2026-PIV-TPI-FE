@@ -4,14 +4,17 @@ import {
   ResourceRef,
   Signal,
   computed,
+  effect,
   inject,
   linkedSignal,
+  type EffectRef,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
 
 import { TPipe } from '../../../../core/i18n';
+import { ResourceInvalidationService } from '../../../../core/realtime/resource-invalidation.service';
 import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { BlockState, blockStateOf } from '../../../../core/utils/block-state';
@@ -19,6 +22,8 @@ import { pollEvery } from '../../../../core/utils/poll-every';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortDashboardService } from '../../data-access/cohort-dashboard.service';
+import { debounceBurst } from '../../../roadmap/data-access/recovery/event-burst';
+import { RecoveryEventsService } from '../../../roadmap/data-access/recovery/recovery-events.service';
 import { CohortGradesSummaryService } from '../../data-access/cohort-grades-summary.service';
 import { CohortPracticalSummaryService } from '../../data-access/cohort-practical-summary.service';
 import { COHORT_SURVEY_COMMENTS_ENABLED } from '../../data-access/cohort-survey-comments.flag';
@@ -48,7 +53,7 @@ const FORBIDDEN = 403;
 /** Status Community answers while the community of the cohort is not provisioned yet. */
 const NOT_FOUND = 404;
 
-/** How often the summaries of a cohort are read again while a teacher keeps the tab open. */
+/** How often the practical summary is read again while a teacher keeps the tab open. */
 const DASHBOARD_REFRESH_MS = 60_000;
 
 /** What a block of the tab needs from its request to be drawn. */
@@ -98,6 +103,7 @@ export class CohortDashboardPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly facade = inject(CohortContextFacade);
   private readonly dashboard = inject(CohortDashboardService);
+  private readonly recoveryEvents = inject(RecoveryEventsService);
   private readonly aiConsumption = inject(CourseAiConsumptionService);
   private readonly gradesSummary = inject(CohortGradesSummaryService);
   private readonly practicalSummary = inject(CohortPracticalSummaryService);
@@ -155,6 +161,9 @@ export class CohortDashboardPageComponent {
   protected readonly progress = this.blockOf(
     this.dashboard.progressResource(this.cohortId, this.filters.period),
     progress => progress.courseId,
+    this.cohortId,
+    // Re-read on every Roadmap progress event: keep the figures drawn while it reads again.
+    true,
   );
 
   /** XP generated per week in the period, of the cohort or of the chosen student: Roadmap. */
@@ -162,8 +171,27 @@ export class CohortDashboardPageComponent {
     this.blockOf(
       this.dashboard.xpTimelineResource(this.filters.cohortXpId, this.filters.period),
       timeline => timeline.courseId,
+      this.filters.cohortXpId,
+      true,
     ),
   );
+
+  /** Re-read this dashboard's timeline when Roadmap reports a course progress change. */
+  private readonly timelineEvents: EffectRef = effect(onCleanup => {
+    const courseId = this.cohortId();
+    if (!courseId) return;
+    const reload = debounceBurst(() => {
+      this.xpTimeline.reload();
+      this.progress.reload();
+    });
+    const unsubscribe = this.recoveryEvents.subscribe(courseId, type => {
+      if (type === 'progress_changed' || type === 'resync') reload();
+    });
+    onCleanup(() => {
+      unsubscribe();
+      reload.cancel();
+    });
+  });
 
   /**
    * Posts, questions, reports and activity of the community of the cohort: Community, which asks
@@ -240,9 +268,8 @@ export class CohortDashboardPageComponent {
   protected readonly surveyComments = createCohortSurveyComments(this.surveyCommentsCohort);
 
   /**
-   * Approval, scores and difficulty of the challenges: the gradebook of Motor (`grade-roster.read`),
-   * added up in the browser until Motor answers `grades/summary` (E1), which serves up to 200
-   * students. Only this service changes then: the page keeps reading the same model.
+   * Approval, scores and difficulty of the challenges: Motor's `grades/summary` aggregate, which adds
+   * up the whole cohort on the server (`grade-roster.read`).
    */
   protected readonly canReadGrades = computed(() =>
     this.permissions.can('readCohortGradesSummary'),
@@ -274,12 +301,25 @@ export class CohortDashboardPageComponent {
   );
 
   /**
-   * Corrections keep arriving while a teacher looks at the dashboard. Both summaries are read again
-   * in the background, keeping what is on screen, and at once when the tab comes back.
+   * Corrections keep arriving while a teacher looks at the dashboard. The grades are read again,
+   * keeping what is on screen, when Motor says the attempts of the course changed.
    */
-  private readonly keepFresh = pollEvery(
+  private readonly watchGrades = inject(ResourceInvalidationService).watch(
+    'course-attempts',
     () => {
-      if (this.canReadGrades()) this.grades.reload();
+      const courseId = this.gradesCohort();
+      return courseId ? { courseId } : null;
+    },
+    () => this.grades.reload(),
+  );
+
+  /**
+   * The practical summary comes from Prácticos, not from Motor, so no event tells it to change: it
+   * keeps its timer (the only poll left in the tab), in the background and at once when the tab
+   * comes back.
+   */
+  private readonly keepPracticalFresh = pollEvery(
+    () => {
       if (this.canReadPractical()) this.practical.reload();
     },
     { intervalMs: DASHBOARD_REFRESH_MS },
@@ -300,8 +340,8 @@ export class CohortDashboardPageComponent {
    * @param cohortOf id of the cohort an answer names, to refuse the answer of another one
    * @param scope cohort the request runs for; the one of the tab unless the block needs a
    *   permission as well, in which case it has none while the permission does not hold
-   * @param polled whether the page reads the block again on a timer: a failed background reload
-   *   then keeps the last answer for the same cohort on screen
+   * @param polled whether the page reads the block again in the background: a failed refresh then
+   *   keeps the last answer for the same cohort on screen
    * @returns what the block needs to be drawn
    */
   private blockOf<T>(

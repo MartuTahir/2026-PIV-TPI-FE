@@ -331,6 +331,7 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
       matchedTerms: ['pila'],
       missingTerms: ['cola'],
       aiFailed: false,
+      aiFailedReason: null,
     });
 
     expect(text(fixture)).toContain('Por términos clave:');
@@ -351,6 +352,7 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
       matchedTerms: [],
       missingTerms: ['cola'],
       aiFailed: true,
+      aiFailedReason: null,
     });
     const callout = (fixture.nativeElement as HTMLElement).querySelector('generic-callout');
 
@@ -363,12 +365,45 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
   });
 
   it('says in one line why there is no usable suggestion', () => {
-    expect(text(render({ kind: 'unavailable' }))).toContain(
+    expect(text(render({ kind: 'unavailable', reason: null }))).toContain(
       'La IA no pudo corregir esta respuesta. Corregila a mano.',
     );
     expect(text(render({ kind: 'requested' }))).toContain('todavía se está preparando');
     expect(text(render({ kind: 'noMaterial' }))).toContain('Sin material para sugerir');
     expect(text(render({ kind: 'review' }))).toContain('La IA no pudo decidir: revisala vos.');
+  });
+
+  it('says why the AI could not grade it, then to grade it by hand', () => {
+    const fixture = render({ kind: 'unavailable', reason: 'TEACHER_KEY_NO_BALANCE' });
+    const callout = (fixture.nativeElement as HTMLElement).querySelector('generic-callout');
+
+    expect(callout?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Tu clave de IA no tiene crédito. Corregila a mano.',
+    );
+  });
+
+  it('says only that the student did not answer for a blank answer', () => {
+    const shown = text(render({ kind: 'unavailable', reason: 'BLANK_ANSWER' }));
+
+    expect(shown).toContain('El alumno no respondió.');
+    expect(shown).not.toContain('Corregila a mano');
+  });
+
+  it('says why the AI failed above a fallback by key terms', () => {
+    const fixture = render({
+      kind: 'terms',
+      correct: true,
+      points: '1,00',
+      matchedTerms: ['pila'],
+      missingTerms: [],
+      aiFailed: true,
+      aiFailedReason: 'USAGE_CAP',
+    });
+    const notice = (fixture.nativeElement as HTMLElement).querySelector('[data-ai-unavailable]');
+
+    expect(notice?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Se alcanzó el límite de uso de IA. Revisá la sugerencia por términos clave.',
+    );
   });
 
   describe('denominator is the maximum of the question (not the scale)', () => {

@@ -89,6 +89,26 @@ describe('challenge page errors', () => {
     ).toBe('teacherCatalog.publication.incomplete');
   });
 
+  it('names the grading plan that blocks a publication instead of every conflict alike', () => {
+    const refusal = problem(409, 'grading-plan-mode-conflict', 'ENGINE_GRADING_PLAN_MODE_CONFLICT');
+    expect(challengePublicationErrorKey(refusal)).toBe(
+      'teacherCatalog.publication.gradingPlanModeConflict',
+    );
+    // The raw problem body the engine answers over HTTP, without the ApiError wrapper.
+    expect(
+      challengePublicationErrorKey(
+        new HttpErrorResponse({
+          status: 409,
+          error: { status: 409, code: 'ENGINE_GRADING_PLAN_MODE_CONFLICT' },
+        }),
+      ),
+    ).toBe('teacherCatalog.publication.gradingPlanModeConflict');
+    // Any other conflict keeps the generic text.
+    expect(challengePublicationErrorKey(problem(409, 'conflict'))).toBe(
+      'teacherCatalog.publication.invalidState',
+    );
+  });
+
   it.each([500, 502, 503, 504])('does not blame connectivity for publication status %i', status => {
     expect(challengePublicationErrorKey(problem(status, 'service-unavailable'))).toBe(
       'teacherCatalog.publication.unavailable',

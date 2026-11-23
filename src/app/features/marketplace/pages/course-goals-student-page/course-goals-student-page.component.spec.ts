@@ -68,7 +68,7 @@ describe('CourseGoalsStudentPageComponent', () => {
       .mockReset()
       .mockReturnValue({ value: safeValue, isLoading: loading, hasValue, error, reload });
     try {
-      localStorage.removeItem('tpi.view.marketplace.studentGoals');
+      localStorage.removeItem('tpi.view.marketplace');
     } catch {
       // Storage unavailable in this environment.
     }
@@ -238,7 +238,7 @@ describe('CourseGoalsStudentPageComponent', () => {
     expect(goals.query().size).toBe(10);
     goals.onViewModeChange('cards');
     expect(goals.query().size).toBe(12);
-    localStorage.removeItem('tpi.view.marketplace.studentGoals');
+    localStorage.removeItem('tpi.view.marketplace');
   });
 
   it('clamps the page only after a completed response reports fewer pages', () => {

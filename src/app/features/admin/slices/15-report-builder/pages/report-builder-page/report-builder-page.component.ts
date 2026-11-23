@@ -5,6 +5,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   untracked,
 } from '@angular/core';
@@ -27,6 +28,9 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import { PAGE_SIZE, persistedPageSize } from '../../../../../../core/pagination';
+import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
+import { RISK_LEVEL_LABELS } from '../../../../data-access/risk-labels';
 
 import { ChallengeLookupService } from '../../../../data-access/challenge-lookup.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
@@ -48,7 +52,13 @@ import { ReportExportSectionComponent } from '../../../07-admin-dashboard-shell/
 import { ReportBuilderService } from '../../data-access/report-builder.service';
 import { REPORT_BUILDER_HELP_TOPICS } from '../../help-topics';
 import { ReportConfigFormComponent } from '../../ui/report-config-form/report-config-form.component';
-import { ReportResultsComponent } from '../../ui/report-results/report-results.component';
+import {
+  ReportDimensionOptions,
+  ReportOptionsState,
+  ReportResultsComponent,
+  ReportResultsQuery,
+  dimensionCell,
+} from '../../ui/report-results/report-results.component';
 import { ReportDownloadSectionComponent } from '../report-download-section/report-download-section.component';
 
 /**
@@ -133,17 +143,121 @@ export class ReportBuilderPageComponent {
     this.metricsResource.hasValue() ? this.metricsResource.value() : [],
   );
 
-  /** Current request; undefined until the first run, so nothing is sent on load. */
+  private readonly catalog = inject(AdminCourseCatalogService);
+
+  /** Current definition; undefined until the first run, so nothing is sent on load. */
   readonly runRequest = signal<ReportRunRequest | undefined>(undefined);
 
-  readonly runResource = this.reportBuilder.runResource(this.runRequest);
+  /** Bumped by every run, so the table starts over with no filter and the first page. */
+  readonly runId = signal(0);
+
+  /** The page and the filters the table asks for; the same rows per page the table persists. */
+  private readonly resultQuery = signal<ReportResultsQuery>(
+    { page: 0, size: persistedPageSize(PAGE_SIZE.dense)() },
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+  );
+
+  /**
+   * One page of the report: the Backoffice filters and pages every row before it answers, so only
+   * the rows on screen travel (the builder used to load up to 1000 rows and filter them here).
+   */
+  private readonly pageRequest = computed<ReportRunRequest | undefined>(() => {
+    const definition = this.runRequest();
+    return definition ? { ...definition, ...this.resultQuery() } : undefined;
+  });
+
+  readonly runResource = this.reportBuilder.runPageResource(() => this.pageRequest());
 
   readonly running = computed(() => this.runResource.isLoading());
 
-  /** Last successful page; undefined while nothing ran or the last run failed. */
-  readonly result = computed(() =>
-    this.runResource.hasValue() ? this.runResource.value() : undefined,
-  );
+  /**
+   * Last successful page, kept while the next one loads so the table does not blink; undefined
+   * while nothing ran or the last run failed.
+   */
+  readonly result = linkedSignal<ReportRunResponse | undefined, ReportRunResponse | undefined>({
+    source: () => (this.runResource.hasValue() ? this.runResource.value() : undefined),
+    computation: (next, previous) =>
+      next ?? (this.runResource.error() ? undefined : previous?.value),
+  });
+
+  /**
+   * The values the week and the challenge take in the report, read once per run: the selects and
+   * the search of the table offer them. A course comes from the catalog, a risk level is fixed.
+   */
+  private readonly dimensionValues = this.reportBuilder.dimensionValuesResource(() => {
+    const config = this.runRequest()?.config;
+    if (!config) {
+      return undefined;
+    }
+    const dimensions = config.groupBy.filter(
+      (dimension): dimension is ReportDimension =>
+        dimension === 'WEEK' || dimension === 'CHALLENGE',
+    );
+    return { config, dimensions };
+  });
+
+  /** What each select of the table offers, by dimension, named as the cells name them. */
+  protected readonly dimensionOptions = computed<ReportDimensionOptions>(() => {
+    this.i18n.lang();
+    const groupBy = this.runRequest()?.config?.groupBy ?? [];
+    const values = this.dimensionValues.hasValue() ? this.dimensionValues.value() : undefined;
+    const catalogReady = this.catalog.state() === 'ready';
+    const names = { courses: this.courses.names(), challenges: this.challenges.names() };
+    const optionsOf = (
+      dimension: ReportDimension,
+      ids: readonly string[],
+    ): { value: string; label: string }[] =>
+      ids.map(id => ({ value: id, label: dimensionCell(dimension, id, names, this.i18n) }));
+    const options: ReportDimensionOptions = {};
+    for (const dimension of groupBy) {
+      if (dimension === 'RISK_LEVEL') {
+        options[dimension] = optionsOf(dimension, Object.keys(RISK_LEVEL_LABELS));
+      } else if (dimension === 'COURSE') {
+        // Left out until the catalog is in: an empty list would search nothing.
+        if (catalogReady) {
+          options[dimension] = this.catalog
+            .entries()
+            .map(entry => ({ value: entry.id, label: entry.name || entry.id }));
+        }
+      } else if (values !== undefined) {
+        options[dimension] = optionsOf(dimension, values[dimension] ?? []);
+      }
+    }
+    return options;
+  });
+
+  /** Whether the values the table searches with are known, on their way or failed. */
+  protected readonly dimensionOptionsState = computed<ReportOptionsState>(() => {
+    const groupBy = this.runRequest()?.config?.groupBy ?? [];
+    const needsCourses = groupBy.includes('COURSE');
+    const needsValues = groupBy.some(
+      dimension => dimension === 'WEEK' || dimension === 'CHALLENGE',
+    );
+    const catalogState = this.catalog.state();
+    if (
+      (needsValues && this.dimensionValues.error() !== undefined) ||
+      (needsCourses && catalogState === 'error')
+    ) {
+      return 'error';
+    }
+    if (
+      (needsValues && !this.dimensionValues.hasValue()) ||
+      (needsCourses && catalogState !== 'ready')
+    ) {
+      return 'loading';
+    }
+    return 'ready';
+  });
+
+  /** Asks again for the values of the table that could not be read. */
+  protected retryDimensionOptions(): void {
+    if (this.dimensionValues.error() !== undefined) {
+      this.dimensionValues.reload();
+    }
+    if (this.catalog.state() === 'error') {
+      this.catalog.reload();
+    }
+  }
 
   /**
    * Definition of the report on display: the one the last successful run was made with. Null while
@@ -213,6 +327,17 @@ export class ReportBuilderPageComponent {
     // The rows only carry the ids of courses and challenges; their names are looked up apart.
     // A challenge title comes from the T03 preview, which asks `engine-challenge.challenge.read`:
     // without it every lookup would answer 403, so the cells keep their placeholder instead.
+    // The selects offer every course of the catalog and the challenges of the report by title.
+    effect(() => {
+      if (this.runRequest()?.config?.groupBy.includes('COURSE')) {
+        untracked(() => this.catalog.ensureLoaded());
+      }
+      const values = this.dimensionValues.hasValue() ? this.dimensionValues.value() : undefined;
+      const ids = this.permissions.can('previewChallenges') ? (values?.CHALLENGE ?? []) : [];
+      if (ids.length > 0) {
+        untracked(() => this.challenges.request(new Set(ids)));
+      }
+    });
     effect(() => {
       const res = this.result();
       const courseIds = dimensionIds(res, 'COURSE');
@@ -231,7 +356,18 @@ export class ReportBuilderPageComponent {
   }
 
   onConfigSubmitted(config: ReportConfig): void {
+    this.resultQuery.update(current => ({ page: 0, size: current.size }));
+    this.runId.update(id => id + 1);
     this.runRequest.set(configRunRequest(config));
+  }
+
+  /**
+   * The table asked for another page or other filters: the Backoffice answers that page.
+   *
+   * @param query page, size and filters of the table
+   */
+  onResultsQueryChange(query: ReportResultsQuery): void {
+    this.resultQuery.set(query);
   }
 
   onTemplateApplied(template: ReportTemplate): void {

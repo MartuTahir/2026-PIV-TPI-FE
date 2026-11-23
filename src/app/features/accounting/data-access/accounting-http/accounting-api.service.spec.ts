@@ -12,7 +12,7 @@ import { SKIP_ERROR_TOAST, authInterceptor } from '../../../../core/interceptors
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
-import { BackendCoinsMovement, BackendHistoryPage } from './backend-accounting.dto';
+import { BackendItemMovement, BackendHistoryPage } from './backend-accounting.dto';
 import { MAX_PAGES_PER_READ } from '../read-all-pages';
 
 import {
@@ -283,13 +283,13 @@ describe('AccountingApiService failures with the problem+json contract', () => {
   });
 });
 
-describe('AccountingApiService own movements over several pages', () => {
-  const COINS_URL = '/api/accounting/courses/c-1/accounts/me/coins-movements';
+describe('AccountingApiService item movements over several pages', () => {
+  const ITEMS_URL = '/api/accounting/courses/c-1/accounts/me/items-movements';
   let api: AccountingApiService;
   let http: HttpTestingController;
 
-  /** A page of `count` coins movements numbered from `first`, out of `total` in the ledger. */
-  const coinsPage = (
+  /** A page of `count` item movements numbered from `first`, out of `total` in the ledger. */
+  const itemsPage = (
     page: number,
     first: number,
     count: number,
@@ -319,18 +319,18 @@ describe('AccountingApiService own movements over several pages', () => {
 
   afterEach(() => http.verify());
 
-  const coins = (
+  const ledger = (
     query = signal<AccountingHistoryQuery | undefined>({ courseId: 'c-1', size: 100 }),
   ): {
     query: WritableSignal<AccountingHistoryQuery | undefined>;
-    resource: ResourceRef<BackendHistoryPage<BackendCoinsMovement> | undefined>;
+    resource: ResourceRef<BackendHistoryPage<BackendItemMovement> | undefined>;
   } => ({
     query,
-    resource: TestBed.runInInjectionContext(() => api.myCoinsMovementsResource(query)),
+    resource: TestBed.runInInjectionContext(() => api.myItemsMovementsResource(query)),
   });
 
   it('stays idle until there is a query', () => {
-    coins(signal(undefined));
+    ledger(signal(undefined));
 
     TestBed.tick();
 
@@ -338,10 +338,10 @@ describe('AccountingApiService own movements over several pages', () => {
   });
 
   it('asks only the first page when the ledger fits in it', async () => {
-    const { resource } = coins();
+    const { resource } = ledger();
     TestBed.tick();
 
-    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(0, 1, 3, 3, 1));
+    http.expectOne(r => r.url === ITEMS_URL).flush(itemsPage(0, 1, 3, 3, 1));
     await TestBed.inject(ApplicationRef).whenStable();
 
     expect(ids(resource.value())).toEqual(['m-1', 'm-2', 'm-3']);
@@ -349,15 +349,15 @@ describe('AccountingApiService own movements over several pages', () => {
   });
 
   it('reads the remaining pages once the first one tells how many there are, merged in order', async () => {
-    const { resource } = coins();
+    const { resource } = ledger();
     TestBed.tick();
 
-    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(0, 1, 2, 5, 3));
-    const later = http.match(r => r.url === COINS_URL);
+    http.expectOne(r => r.url === ITEMS_URL).flush(itemsPage(0, 1, 2, 5, 3));
+    const later = http.match(r => r.url === ITEMS_URL);
     expect(later.map(pageNumber)).toEqual(['1', '2']);
     // Answered out of order on purpose: the merge keeps the page order, not the arrival order.
-    later[1].flush(coinsPage(2, 5, 1, 5, 3));
-    later[0].flush(coinsPage(1, 3, 2, 5, 3));
+    later[1].flush(itemsPage(2, 5, 1, 5, 3));
+    later[0].flush(itemsPage(1, 3, 2, 5, 3));
     await TestBed.inject(ApplicationRef).whenStable();
 
     expect(ids(resource.value())).toEqual(['m-1', 'm-2', 'm-3', 'm-4', 'm-5']);
@@ -366,13 +366,13 @@ describe('AccountingApiService own movements over several pages', () => {
   });
 
   it('stops at the cap and leaves the ledger visibly cut', async () => {
-    const { resource } = coins();
+    const { resource } = ledger();
     TestBed.tick();
 
-    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(0, 1, 100, 1500, 15));
-    const later = http.match(r => r.url === COINS_URL);
+    http.expectOne(r => r.url === ITEMS_URL).flush(itemsPage(0, 1, 100, 1500, 15));
+    const later = http.match(r => r.url === ITEMS_URL);
     expect(later).toHaveLength(MAX_PAGES_PER_READ - 1);
-    later.forEach((req, i) => req.flush(coinsPage(i + 1, (i + 1) * 100 + 1, 100, 1500, 15)));
+    later.forEach((req, i) => req.flush(itemsPage(i + 1, (i + 1) * 100 + 1, 100, 1500, 15)));
     await TestBed.inject(ApplicationRef).whenStable();
 
     const content = resource.value()?.content ?? [];
@@ -382,11 +382,11 @@ describe('AccountingApiService own movements over several pages', () => {
   });
 
   it('fails as a whole when a later page fails, instead of showing partial data', async () => {
-    const { resource } = coins();
+    const { resource } = ledger();
     TestBed.tick();
 
-    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(0, 1, 2, 4, 2));
-    http.expectOne(r => r.url === COINS_URL).flush({}, { status: 500, statusText: 'Server Error' });
+    http.expectOne(r => r.url === ITEMS_URL).flush(itemsPage(0, 1, 2, 4, 2));
+    http.expectOne(r => r.url === ITEMS_URL).flush({}, { status: 500, statusText: 'Server Error' });
     await TestBed.inject(ApplicationRef).whenStable();
 
     expect(resource.error()).toBeTruthy();
@@ -394,29 +394,29 @@ describe('AccountingApiService own movements over several pages', () => {
   });
 
   it('reads again from the first page when the query changes', async () => {
-    const { query, resource } = coins();
+    const { query, resource } = ledger();
     TestBed.tick();
-    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(0, 1, 1, 1, 1));
+    http.expectOne(r => r.url === ITEMS_URL).flush(itemsPage(0, 1, 1, 1, 1));
     await TestBed.inject(ApplicationRef).whenStable();
 
     query.set({ courseId: 'c-1', size: 100, from: '2026-01-01T00:00:00Z' });
     TestBed.tick();
-    const again = http.expectOne(r => r.url === COINS_URL);
+    const again = http.expectOne(r => r.url === ITEMS_URL);
 
     expect(pageNumber(again)).toBe('0');
     expect(again.request.params.get('from')).toBe('2026-01-01T00:00:00Z');
-    again.flush(coinsPage(0, 7, 1, 1, 1));
+    again.flush(itemsPage(0, 7, 1, 1, 1));
     await TestBed.inject(ApplicationRef).whenStable();
     expect(ids(resource.value())).toEqual(['m-7']);
   });
 
   it('drops a row that moved to the next page because a new one was created meanwhile', async () => {
-    const { resource } = coins();
+    const { resource } = ledger();
     TestBed.tick();
 
-    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(0, 1, 2, 4, 2));
+    http.expectOne(r => r.url === ITEMS_URL).flush(itemsPage(0, 1, 2, 4, 2));
     // m-2 is the last row of page 0 and, after a creation in between, the first of page 1.
-    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(1, 2, 2, 4, 2));
+    http.expectOne(r => r.url === ITEMS_URL).flush(itemsPage(1, 2, 2, 4, 2));
     await TestBed.inject(ApplicationRef).whenStable();
 
     expect(ids(resource.value())).toEqual(['m-1', 'm-2', 'm-3']);
@@ -425,10 +425,10 @@ describe('AccountingApiService own movements over several pages', () => {
   });
 
   it('reads a single page when the backend sends no page count', async () => {
-    const { resource } = coins();
+    const { resource } = ledger();
     TestBed.tick();
 
-    http.expectOne(r => r.url === COINS_URL).flush({ content: [{ id: 'm-1' }], totalElements: 1 });
+    http.expectOne(r => r.url === ITEMS_URL).flush({ content: [{ id: 'm-1' }], totalElements: 1 });
     await TestBed.inject(ApplicationRef).whenStable();
 
     expect(ids(resource.value())).toEqual(['m-1']);
@@ -436,76 +436,151 @@ describe('AccountingApiService own movements over several pages', () => {
   });
 
   it('drops the pages of a query that changed while they were in flight', async () => {
-    const { query, resource } = coins();
+    const { query, resource } = ledger();
     TestBed.tick();
-    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(0, 1, 2, 4, 2));
-    const stale = http.expectOne(r => r.url === COINS_URL);
+    http.expectOne(r => r.url === ITEMS_URL).flush(itemsPage(0, 1, 2, 4, 2));
+    const stale = http.expectOne(r => r.url === ITEMS_URL);
 
     query.set({ courseId: 'c-1', size: 100, from: '2026-01-01T00:00:00Z' });
     TestBed.tick();
 
     expect(stale.cancelled).toBe(true);
-    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(0, 9, 1, 1, 1));
+    http.expectOne(r => r.url === ITEMS_URL).flush(itemsPage(0, 9, 1, 1, 1));
     await TestBed.inject(ApplicationRef).whenStable();
     expect(ids(resource.value())).toEqual(['m-9']);
   });
 
   it('reads every page again on reload', async () => {
-    const { resource } = coins();
+    const { resource } = ledger();
     TestBed.tick();
-    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(0, 1, 2, 4, 2));
-    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(1, 3, 2, 4, 2));
+    http.expectOne(r => r.url === ITEMS_URL).flush(itemsPage(0, 1, 2, 4, 2));
+    http.expectOne(r => r.url === ITEMS_URL).flush(itemsPage(1, 3, 2, 4, 2));
     await TestBed.inject(ApplicationRef).whenStable();
 
     resource.reload();
     TestBed.tick();
 
-    const first = http.expectOne(r => r.url === COINS_URL);
+    const first = http.expectOne(r => r.url === ITEMS_URL);
     expect(pageNumber(first)).toBe('0');
-    first.flush(coinsPage(0, 1, 2, 4, 2));
-    expect(pageNumber(http.expectOne(r => r.url === COINS_URL))).toBe('1');
+    first.flush(itemsPage(0, 1, 2, 4, 2));
+    expect(pageNumber(http.expectOne(r => r.url === ITEMS_URL))).toBe('1');
   });
 
   it('answers one page that no longer claims the size or page count of a single request', async () => {
-    const { resource } = coins();
+    const { resource } = ledger();
     TestBed.tick();
 
-    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(0, 1, 2, 3, 2));
-    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(1, 3, 1, 3, 2));
+    http.expectOne(r => r.url === ITEMS_URL).flush(itemsPage(0, 1, 2, 3, 2));
+    http.expectOne(r => r.url === ITEMS_URL).flush(itemsPage(1, 3, 1, 3, 2));
     await TestBed.inject(ApplicationRef).whenStable();
 
     expect(resource.value()).toMatchObject({ size: 3, totalPages: 1, totalElements: 3 });
   });
+});
 
-  it('reads the item ledger the same way, without the error toast', async () => {
-    const resource = TestBed.runInInjectionContext(() =>
-      api.myItemsMovementsResource(() => ({ courseId: 'c-1', size: 100 })),
-    );
-    TestBed.tick();
+describe('AccountingApiService own economy paged by the server', () => {
+  const BASE = '/api/accounting/courses/c-1/accounts/me';
+  let api: AccountingApiService;
+  let http: HttpTestingController;
 
-    const first = http.expectOne(
-      r => r.url === '/api/accounting/courses/c-1/accounts/me/items-movements',
-    );
-    expect(first.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    first.flush({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 });
-    await TestBed.inject(ApplicationRef).whenStable();
-
-    expect(resource.value()?.content).toEqual([]);
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    api = TestBed.inject(AccountingApiService);
+    http = TestBed.inject(HttpTestingController);
   });
 
-  it('reads the lives ledger the same way, without the error toast', async () => {
-    const resource = TestBed.runInInjectionContext(() =>
-      api.myLivesMovementsResource(() => ({ courseId: 'c-1', size: 100 })),
+  afterEach(() => http.verify());
+
+  it('asks one page of transactions with the filters of the list, quietly', () => {
+    TestBed.runInInjectionContext(() =>
+      api.myMovementsResource(() => ({
+        courseId: 'c-1',
+        from: '2026-01-01T00:00:00Z',
+        resources: ['COINS', 'LIVES'],
+        types: ['AUCTION_WIN_DEBIT'],
+        direction: 'debit',
+        page: 2,
+        size: 20,
+      })),
     );
     TestBed.tick();
 
-    const first = http.expectOne(
-      r => r.url === '/api/accounting/courses/c-1/accounts/me/lives-movements',
+    const { request } = http.expectOne(r => r.url === `${BASE}/movements`);
+    expect(request.params.get('group')).toBe('transaction');
+    expect(request.params.get('page')).toBe('2');
+    expect(request.params.get('size')).toBe('20');
+    expect(request.params.get('from')).toBe('2026-01-01T00:00:00Z');
+    expect(request.params.getAll('resource')).toEqual(['COINS', 'LIVES']);
+    expect(request.params.getAll('movement_type')).toEqual(['AUCTION_WIN_DEBIT']);
+    expect(request.params.get('direction')).toBe('debit');
+    expect(request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('leaves out the direction of every movement, which Accounting answers with a 400', () => {
+    TestBed.runInInjectionContext(() =>
+      api.myMovementsResource(() => ({ courseId: 'c-1', direction: 'all' })),
     );
-    expect(first.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    first.flush({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 });
+    TestBed.tick();
+
+    const { request } = http.expectOne(r => r.url === `${BASE}/movements`);
+    expect(request.params.has('direction')).toBe(false);
+  });
+
+  it('reads every page of transactions when asked for the whole list', async () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      api.allMyMovementsResource(() => ({ courseId: 'c-1' })),
+    );
+    const answer = (page: number): void => {
+      const request = http.expectOne(r => r.url === `${BASE}/movements`);
+      expect(request.request.params.get('page')).toBe(`${page}`);
+      expect(request.request.params.get('size')).toBe('100');
+      request.flush({
+        content: [{ resource: 'COINS', coins: { id: `m-${page}` }, lives: null, item: null }],
+        page,
+        size: 100,
+        totalElements: 2,
+        totalPages: 2,
+      });
+    };
+    TestBed.tick();
+    answer(0);
+    answer(1);
     await TestBed.inject(ApplicationRef).whenStable();
 
-    expect(resource.value()?.content).toEqual([]);
+    expect(resource.value()?.content).toHaveLength(2);
+  });
+
+  it('reads the totals of a window, quietly', () => {
+    TestBed.runInInjectionContext(() =>
+      api.myEconomySummaryResource(() => ({ courseId: 'c-1', from: '2026-01-01T00:00:00Z' })),
+    );
+    TestBed.tick();
+
+    const { request } = http.expectOne(r => r.url === `${BASE}/economy-summary`);
+    expect(request.params.keys()).toEqual(['from']);
+    expect(request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('asks the inventory without the consumed items, and the other readers with them', () => {
+    TestBed.runInInjectionContext(() => {
+      api.ownedItemsResource(() => 'c-1');
+      api.myItemsResource(() => 'c-1');
+    });
+    TestBed.tick();
+
+    const asked = http
+      .match(r => r.url === `${BASE}/items`)
+      .map(({ request }) => request.params.getAll('status'));
+    expect(asked).toEqual([['AVAILABLE', 'EQUIPPED', 'RESERVED'], null]);
+  });
+
+  it('keeps the item movements of a review without the error toast', () => {
+    TestBed.runInInjectionContext(() => api.myItemsMovementsResource(() => ({ courseId: 'c-1' })));
+    TestBed.tick();
+
+    const { request } = http.expectOne(r => r.url === `${BASE}/items-movements`);
+    expect(request.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });

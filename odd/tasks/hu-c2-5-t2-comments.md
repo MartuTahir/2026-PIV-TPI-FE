@@ -12,6 +12,19 @@ Mostrar y escribir comentarios bajo la pregunta y bajo cada respuesta del hilo (
 - Comentar exige el permiso `REPLY` (`can_reply`) y que la publicación no esté `LOCKED` (409).
 - El hilo (`GET /posts/{id}`) ya trae `comments` del post y `comments` anidados en cada respuesta.
 
+### Edición del comentario propio (`PATCH /api/community/comments/{commentId}`, PR #3077)
+
+- Body `{ content_text, content_format? }`: `content_text` de 1 a 1000 caracteres, sin caracteres NUL; `content_format` opcional y solo `MARKDOWN`. El front siempre manda `MARKDOWN`.
+- Responde `200` con `PostCommentResponse` más `editable_until`. **No trae `attachments` ni `content_format`**: el front conserva los adjuntos que ya mostraba y toma el formato como `MARKDOWN`.
+- Errores:
+  - `403` si quien edita no es el autor; ni el staff edita comentarios ajenos.
+  - `404` si el comentario no existe, está borrado o cuelga de una respuesta borrada.
+  - `409` si moderación ocultó el comentario o su respuesta, si la publicación está `LOCKED` o si el foro está archivado.
+  - `409` con `code: COMMUNITY_EDIT_WINDOW_EXPIRED` (y `minutes`) si venció la ventana de edición (`app.edit-window-minutes`, `0` = sin límite).
+  - `422` si falla la validación del body.
+  - Solo lectura de la comunidad: `community-read-only`.
+- Mandar el mismo texto no crea una revisión ni cambia nada.
+
 ## Alcance
 
 - **IN**
@@ -24,7 +37,7 @@ Mostrar y escribir comentarios bajo la pregunta y bajo cada respuesta del hilo (
 - **OUT**
   - Reportar un comentario: pertenece al flujo de reportes (HU-C6.1), todavía sin UI en el hilo.
   - Moderar (ocultar/restaurar) comentarios.
-  - Edición de comentarios (el backend no la ofrece).
+  - Edición de comentarios en esta HU: se agregó después, en el PR #3077 (contrato arriba).
 
 ## Reglas del UI kit y UX
 

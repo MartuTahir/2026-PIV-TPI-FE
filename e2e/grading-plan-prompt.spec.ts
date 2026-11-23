@@ -326,7 +326,8 @@ test.describe('the prompt of the AI criteria', () => {
   test('shows one document with the system part locked, and a saved prompt can be approved', async ({
     page,
   }) => {
-    await openPlan(page);
+    // A plan with private guidance: the document shows it only when it has a section.
+    await openPlan(page, { instructionSections: [SECTION] });
 
     await expect(panel(page).locator('.frame')).toHaveCount(1);
     await expect(panel(page)).toContainText('Falta aprobar');
@@ -337,6 +338,7 @@ test.describe('the prompt of the AI criteria', () => {
     await expect(panel(page).locator('.frame textarea')).toHaveCount(0);
     // The private guidance is part of the document the teacher reads.
     await expect(page.getByTestId('prompt-guidance')).toContainText('Guía privada de la rúbrica');
+    await expect(page.getByTestId('prompt-guidance')).toContainText(SECTION.content);
     await expect(approve(page)).toBeEnabled();
     await expect(page.getByTestId('prompt-approve-hint')).toHaveCount(0);
 

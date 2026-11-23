@@ -1,13 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  DestroyRef,
-  inject,
-  input,
-  output,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
 import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
@@ -18,8 +9,6 @@ const STEP_DEGREES = 20;
 const VISIBLE_SIDE = 3;
 /** A wheel gesture fires many events: one notch per this long. */
 const SPIN_GAP_MS = 140;
-/** Turning plays where the dial stops, not every emote it goes through. */
-const SETTLE_MS = 300;
 
 export interface EmoteOption {
   value: string;
@@ -44,13 +33,8 @@ export class RankingEmoteDialComponent {
 
   private readonly active = signal(0);
   private lastSpin = 0;
-  private settleTimer: ReturnType<typeof setTimeout> | undefined;
   /** Never wraps, so the disc always turns the short way. */
   protected readonly discAngle = signal(0);
-
-  constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.settleTimer));
-  }
 
   protected readonly slots = computed(() => {
     const total = this.emotes().length;
@@ -61,6 +45,8 @@ export class RankingEmoteDialComponent {
         ...emote,
         index,
         angle: offset * STEP_DEGREES,
+        x: Math.cos((offset * STEP_DEGREES * Math.PI) / 180),
+        offset,
         current: offset === 0,
         visible: Math.abs(offset) <= VISIBLE_SIDE,
       };
@@ -71,11 +57,7 @@ export class RankingEmoteDialComponent {
     const total = this.emotes().length;
     this.active.update(active => (active + direction + total) % total);
     this.discAngle.update(angle => angle - direction * STEP_DEGREES);
-    clearTimeout(this.settleTimer);
-    this.settleTimer = setTimeout(
-      () => this.chosen.emit(this.emotes()[this.active()].value),
-      SETTLE_MS,
-    );
+    this.chosen.emit(this.emotes()[this.active()].value);
   }
 
   protected spin(event: WheelEvent): void {
@@ -87,7 +69,6 @@ export class RankingEmoteDialComponent {
   }
 
   protected pick(index: number, value: string): void {
-    clearTimeout(this.settleTimer);
     const offset = this.slots()[index].angle;
     this.discAngle.update(angle => angle - offset);
     this.active.set(index);

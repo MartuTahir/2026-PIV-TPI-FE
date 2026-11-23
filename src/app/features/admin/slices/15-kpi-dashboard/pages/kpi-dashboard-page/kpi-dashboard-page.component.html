@@ -23,6 +23,33 @@
     [id]="'kpi-dashboard-panel-' + activeTab()"
     [attr.aria-labelledby]="'kpi-dashboard-tab-' + activeTab()"
   >
+    <!-- The picker stays out of the loading and error states: a course that fails or is on its
+         way never hides the way back to the platform or to another course. -->
+    @if (activeTab() === 'general') {
+      <div class="course-actions">
+        <div class="course-filter">
+          <app-course-picker
+            [label]="'admin.kpiDashboard.courseFilter' | t"
+            [allowAll]="true"
+            [value]="course()"
+            (valueChange)="pickCourse($event)"
+          />
+        </div>
+        <!-- Nothing to download while the figures load, fail or have no answer yet. -->
+        @if (kpi() && !noData()) {
+          <div class="export-action">
+            <!-- "Toda la plataforma" downloads the platform; a picked course downloads that course. -->
+            <app-kpi-export-menu
+              [courseId]="generalExportCourseId()"
+              [disabled]="isDownloading()"
+              [downloading]="generalDownloading()"
+              (exportRequested)="downloadExport($event)"
+            />
+          </div>
+        }
+      </div>
+    }
+
     @if (isLoading() && !kpi()) {
       <div role="status" aria-busy="true">
         <span class="tpi-sr-only">{{ 'admin.kpiDashboard.loading' | t }}</span>
@@ -46,7 +73,7 @@
       <generic-title [level]="2" class="tpi-sr-only">
         {{ 'admin.kpiDashboard.tabs.courses' | t }}
       </generic-title>
-      @if (courseKpis().length > 0) {
+      @if (!noCourseKpis()) {
         <div class="courses-toolbar">
           <div class="courses-search">
             <generic-search-field
@@ -110,10 +137,28 @@
           aria-live="polite"
           aria-atomic="true"
         >
-          {{ 'admin.kpiDashboard.courses.resultCount' | t: { count: filteredCourseKpis().length } }}
+          {{ 'admin.kpiDashboard.courses.resultCount' | t: { count: coursesTotal() } }}
         </p>
-        <div class="courses-results" tabindex="-1">
-          @if (filteredCourseKpis().length === 0) {
+        <div
+          class="courses-results"
+          tabindex="-1"
+          [attr.aria-busy]="coursePage.isLoading() ? 'true' : null"
+        >
+          @if (coursesLoading()) {
+            <div role="status">
+              <span class="tpi-sr-only">{{ 'admin.kpiDashboard.loading' | t }}</span>
+              <generic-skeleton variant="card" aria-hidden="true" />
+            </div>
+          } @else if (coursesError()) {
+            <generic-callout tone="danger" [title]="'admin.kpiDashboard.loadError.title' | t">
+              <p>{{ 'admin.kpiDashboard.loadError.body' | t }} {{ coursesErrorReason() }}</p>
+              <div class="retry-action">
+                <generic-button variant="ghost" size="sm" (click)="reloadCoursePage()">
+                  {{ 'common.actions.retry' | t }}
+                </generic-button>
+              </div>
+            </generic-callout>
+          } @else if (coursesTotal() === 0) {
             <generic-empty-state
               [title]="'admin.kpiDashboard.courses.filteredEmpty.title' | t"
               [description]="'admin.kpiDashboard.courses.filteredEmpty.description' | t"
@@ -160,7 +205,7 @@
                   [pageSize]="coursesPageSize()"
                   [pageSizeOptions]="coursesPageSizeOptions()"
                   [maxPageSize]="maxPageSize"
-                  [total]="filteredCourseKpis().length"
+                  [total]="coursesTotal()"
                   [noun]="'admin.kpiDashboard.courses.noun' | t"
                   [showingLabel]="'common.pagination.showing' | t"
                   [ofLabel]="'common.pagination.of' | t"
@@ -183,29 +228,6 @@
         />
       }
     } @else {
-      @if (courseIds().length > 0) {
-        <div class="course-actions">
-          <div class="course-filter">
-            <app-course-picker
-              [label]="'admin.kpiDashboard.courseFilter' | t"
-              [allowAll]="true"
-              [restrictTo]="courseIds()"
-              [value]="course()"
-              (valueChange)="course.set($event)"
-            />
-          </div>
-          <div class="export-action">
-            <!-- "Toda la plataforma" downloads the platform; a picked course downloads that course. -->
-            <app-kpi-export-menu
-              [courseId]="generalExportCourseId()"
-              [disabled]="isDownloading()"
-              [downloading]="generalDownloading()"
-              (exportRequested)="downloadExport($event)"
-            />
-          </div>
-        </div>
-      }
-
       @if (insufficientSample()) {
         <generic-callout tone="danger" [title]="'admin.kpiDashboard.insufficientSample.title' | t">
           <p>{{ 'admin.kpiDashboard.insufficientSample.body' | t }}</p>

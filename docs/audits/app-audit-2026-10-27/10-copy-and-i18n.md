@@ -112,11 +112,11 @@ Todo texto visible pasa por el pipe `t` y existe en los tres diccionarios (`src/
 
 ### Desafíos teóricos y catálogo
 
-#### Edición de desafío (detalle) · `/challenges/:challengeId` (`src/app/features/challenges/pages/challenge-detail-page/challenge-detail-page.component.ts`)
+#### Edición de desafío (detalle) · `/challenges/:challengeId` (2026-11-22: pantalla eliminada; el desafío se edita en el asistente del nodo del curso) (`src/app/features/challenges/pages/challenge-detail-page/challenge-detail-page.component.ts`)
 
-| #   | Severidad | Hallazgo                                                                                                                                                            | Evidencia                                                                                            | Sugerencia                      | Categoría original |
-| --- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------- | ------------------ |
-| 1   | Baja      | La fecha de apertura programada se formatea con `new Date(...).toLocaleString(lang)`, que incluye segundos, en lugar del formateador compartido `dd/MM/yyyy HH:mm`. | `src/app/features/challenges/pages/challenge-detail-page/challenge-detail-page.component.ts:165-168` | Usar el formateador compartido. | Otro               |
+| #   | Severidad | Hallazgo                                                                                                                                                            | Evidencia                                                                                                                                                                                     | Sugerencia                      | Categoría original |
+| --- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ------------------ |
+| 1   | Baja      | La fecha de apertura programada se formatea con `new Date(...).toLocaleString(lang)`, que incluye segundos, en lugar del formateador compartido `dd/MM/yyyy HH:mm`. | `src/app/features/challenges/pages/challenge-detail-page/challenge-detail-page.component.ts:165-168` (2026-11-22: pantalla eliminada; el desafío se edita en el asistente del nodo del curso) | Usar el formateador compartido. | Otro               |
 
 #### Catálogo compartido (marketplace) · `/challenges/marketplace` (`src/app/features/challenges/pages/challenge-marketplace-page/challenge-marketplace-page.component.ts`)
 

@@ -69,6 +69,27 @@ describe('TheoryItemFormComponent authoring operations', () => {
     return fixture.componentInstance;
   };
 
+  it('opens a saved numeric question with its right value, as the HTTP client camel-cases it (QA H-04)', () => {
+    const fixture = TestBed.createComponent(TheoryItemFormComponent);
+    fixture.componentRef.setInput('type', 'NUMERIC');
+    fixture.componentRef.setInput('item', {
+      itemId: 2,
+      itemVersionId: 20,
+      versionNumber: 1,
+      totalVersions: 1,
+      statement: 'How much is 5 / 2?',
+      type: 'NUMERIC',
+      authorId: 'prof-1',
+      createdAt: '2026-09-01T10:00:00Z',
+      payload: {},
+      criterion: { expectedValue: 2.5, tolerance: 0.1 },
+    });
+    fixture.detectChanges();
+    const form = fixture.componentInstance;
+    expect(form.numExpectedValue()).toBe('2.5');
+    expect(form.numTolerance()).toBe('0.1');
+  });
+
   it('HU122: opens a saved matching question with each answer beside its concept', () => {
     const form = savedMatching();
     expect(form.matchingRight()).toEqual(['Reliable', 'Datagrams', 'Connectionless']);

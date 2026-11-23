@@ -2256,6 +2256,56 @@ describe('ComposeQuizPageComponent', () => {
       expect(draft.kind === 'draft' && 'aiCorrection' in draft.request).toBe(false);
     });
 
+    describe('a course whose AI cannot be confirmed', () => {
+      /** Answers the course without telling whether it has AI, as the fallback read does. */
+      async function answerCourseWithoutAi(): Promise<void> {
+        TestBed.tick();
+        for (const request of courseRequests()) {
+          request.flush({ id: courseCohortId });
+        }
+        await fixture.whenStable();
+        TestBed.tick();
+        fixture.detectChanges();
+      }
+
+      const notice = (): HTMLElement | null =>
+        (fixture.nativeElement as HTMLElement).querySelector('[data-course-ai-unconfirmed]');
+
+      it('says so where "Correct with AI" goes and still adds the question, by key terms only', async () => {
+        await start();
+        page.openNewQuestion();
+        page.chooseNewType('OPEN_ANSWER');
+        await answerCourseWithoutAi();
+        const form = editorForm();
+        form.statement.set('HTTP no guarda estado.');
+        form.openInstructions.set('Justificá tu respuesta.');
+
+        expect(page.editorCourseAiUnconfirmed()).toBe(true);
+        expect(form.courseAiUnconfirmed()).toBe(true);
+        expect(notice()).not.toBeNull();
+
+        page.confirmEditor();
+
+        const [draft] = page.selected();
+        expect(draft.kind === 'draft' && draft.request).toBeTruthy();
+        expect(draft.kind === 'draft' && draft.request?.aiCorrection).toBeFalsy();
+      });
+
+      it('reads the course again on retry and offers the AI correction once it is confirmed', async () => {
+        await start();
+        page.openNewQuestion();
+        page.chooseNewType('OPEN_ANSWER');
+        await answerCourseWithoutAi();
+
+        editorForm().courseAiRetry.emit();
+
+        expect(await answerCourse(true)).toHaveLength(1);
+        expect(page.editorCourseAiUnconfirmed()).toBe(false);
+        expect(page.courseHasAi()).toBe(true);
+        expect(notice()).toBeNull();
+      });
+    });
+
     it('lists what is missing instead of adding an incomplete question', async () => {
       await start();
       page.openNewQuestion();
@@ -2687,7 +2737,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(questions).toEqual(['Pregunta 1: ¿Complejidad de la búsqueda binaria? 3 entregas']);
       expect(
         element.querySelector('app-recalculation-confirm [role="dialog"]')?.textContent,
-      ).toContain('Esto recalcula 3 entregas; algunas notas pueden bajar.');
+      ).toContain('Esto recalcula 3 entregas; algunas notas pueden cambiar.');
     });
 
     it('a late impact after the professor opened the bank opens no dialog over it (FE-07)', async () => {
@@ -2808,7 +2858,7 @@ describe('ComposeQuizPageComponent', () => {
       fixture.detectChanges();
 
       expect(dialog()?.textContent).toContain(
-        'Esto recalcula 3 entregas; algunas notas pueden bajar.',
+        'Esto recalcula 3 entregas; algunas notas pueden cambiar.',
       );
       expect(updateItem).not.toHaveBeenCalled();
       expect(createItem).not.toHaveBeenCalled();
@@ -3137,7 +3187,7 @@ describe('ComposeQuizPageComponent', () => {
         '/courses/786b5411-3abe-42a7-a49d-f42f64d6d001/roadmap',
         { state: { createdChallengeForNode: { nodeUnitId: 'unit-1', challengeId } } },
       );
-      expect(navigate).not.toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
+      expect(navigate).not.toHaveBeenCalled();
     });
 
     it('with several recalculating questions shows each one with its own count (F2b)', async () => {
@@ -3153,7 +3203,7 @@ describe('ComposeQuizPageComponent', () => {
       fixture.detectChanges();
 
       expect(dialog()?.textContent).toContain(
-        'Estos cambios recalculan entregas de 2 preguntas; algunas notas pueden bajar.',
+        'Estos cambios recalculan entregas de 2 preguntas; algunas notas pueden cambiar.',
       );
       const questions = Array.from(dialog()!.querySelectorAll('.impact-question')).map(item =>
         item.textContent?.replace(/\s+/g, ' ').trim(),
@@ -3169,7 +3219,7 @@ describe('ComposeQuizPageComponent', () => {
   describe('saving', () => {
     it('composes through the existing contract and goes to the quiz list', async () => {
       await start();
-      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
       page.addItem(firstQuestion);
       page.addItem(secondQuestion);
 
@@ -3189,8 +3239,8 @@ describe('ComposeQuizPageComponent', () => {
         courseCohortId,
         undefined,
       );
-      expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
-      expect(page.canLeave('/challenges/theoretical/quizzes')).toBe(true);
+      expect(navigateByUrl).toHaveBeenCalledWith(`/courses/${courseCohortId}/general`);
+      expect(page.canLeave('/courses')).toBe(true);
     });
 
     it('creates a new question in the bank before composing the quiz', async () => {
@@ -4312,7 +4362,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(updatePoints).toHaveBeenCalledTimes(1);
     });
 
-    it('tells a weighting change in the side panel, also when the backend counts none but the quiz has deliveries', async () => {
+    it('saves a weighting change without asking when the backend counts no delivery it reaches (QA H-01)', async () => {
       loadForEdit.mockReturnValue(loaded(0, 2));
       await startEditing();
       const catalog = TestBed.inject(ContentCatalogService);
@@ -4328,11 +4378,8 @@ describe('ComposeQuizPageComponent', () => {
       page.save();
       fixture.detectChanges();
 
-      expect(updatePoints).not.toHaveBeenCalled();
-      expect(page.pointsImpactCount()).toBe(2);
-      const panel = element.querySelector('app-recalculation-confirm [role="dialog"]');
-      expect(panel?.textContent).toContain('Esto recalcula 2 entregas');
-      expect(panel?.querySelector('textarea')).toBeNull();
+      expect(page.pointsImpactCount()).toBeNull();
+      expect(updatePoints).toHaveBeenCalledTimes(1);
     });
 
     it('drops the confirmation of a weighting change when the page moves to another challenge', async () => {

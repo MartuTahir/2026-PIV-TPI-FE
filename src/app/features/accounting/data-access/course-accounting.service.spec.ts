@@ -25,7 +25,9 @@ const STUDENT: User = { id: 's-1', email: 'a@b.c', firstName: 'A', lastName: 'B'
 
 const COHORTS_URL = '/api/course/course-cohorts/me?page=0&size=100';
 const ACCOUNT_URL = '/api/accounting/courses/c-1/accounts/me';
-const ITEMS_URL = '/api/accounting/courses/c-1/accounts/me/items';
+/** The inventory asks only for what the student still has. */
+const OWNED = '?status=AVAILABLE&status=EQUIPPED&status=RESERVED';
+const ITEMS_URL = `/api/accounting/courses/c-1/accounts/me/items${OWNED}`;
 /** Roadmap resolves the level and the XP of the course against PAR-09; the front never does. */
 const XP_URL = '/api/roadmap/courses/c-1/students/me/level';
 
@@ -396,7 +398,7 @@ describe('CourseAccountingService', () => {
       http
         .expectOne('/api/accounting/courses/c-2/accounts/me')
         .flush({ ...ACCOUNT, availableBalance: 5 });
-      http.expectOne('/api/accounting/courses/c-2/accounts/me/items').flush({ items: [] });
+      http.expectOne(`/api/accounting/courses/c-2/accounts/me/items${OWNED}`).flush({ items: [] });
       await settle();
       expect(course.value()?.courseName).toBe('Java');
       expect(course.value()?.coins).toBe(5);
