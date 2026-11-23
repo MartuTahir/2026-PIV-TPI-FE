@@ -293,9 +293,8 @@ export class CohortAiNotebookPageComponent {
           this.settings.set(settings);
           if (kept && !filesEdited) this.draft.set({ ...kept, files: draftOf(settings).files });
         },
-        error: () => {
-          // The unsaved edits stay; the next load shows the files limit again.
-        },
+        // The unsaved edits stay: the failure shows above the form, not as the error state.
+        error: (err: unknown) => this.error.set(userErrorMessage(err, this.i18n)),
       });
   }
 
