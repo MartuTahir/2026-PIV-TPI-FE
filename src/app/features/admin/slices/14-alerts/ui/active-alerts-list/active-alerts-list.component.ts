@@ -37,6 +37,7 @@ import {
 
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
   persistViewMode,
@@ -54,7 +55,6 @@ import {
   CARDS_DEFAULT_PAGE_SIZE,
   CARDS_PAGE_SIZE_OPTIONS,
   DEFAULT_PAGE_SIZE,
-  DEFAULT_PAGE_SIZE_OPTIONS,
   NOT_NOTIFIED_SORT_VALUE,
   sortParam,
 } from '../../data-access/alerts.models';
@@ -178,7 +178,7 @@ export class ActiveAlertsListComponent {
     this.mode() === 'cards' ? this.cardsPageSize() : this.listPageSize(),
   );
   readonly pageSizeOptions = computed(() =>
-    this.mode() === 'cards' ? [...CARDS_PAGE_SIZE_OPTIONS] : [...DEFAULT_PAGE_SIZE_OPTIONS],
+    this.mode() === 'cards' ? [...CARDS_PAGE_SIZE_OPTIONS] : PAGE_SIZE_OPTIONS.list,
   );
 
   /** Platform filtering stays available even when the current page has no global row. */

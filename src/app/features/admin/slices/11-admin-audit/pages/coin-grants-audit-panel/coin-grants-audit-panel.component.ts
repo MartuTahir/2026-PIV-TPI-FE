@@ -1,13 +1,14 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
-  ResourceRef,
   computed,
+  DestroyRef,
   effect,
   inject,
+  Injector,
   input,
   linkedSignal,
+  ResourceRef,
   signal,
   viewChild,
 } from '@angular/core';
@@ -44,6 +45,7 @@ import {
   readPersistedViewMode,
 } from '../../../../../../core/utils/persisted-view-mode.util';
 import { valueOr } from '../../../../../../core/http';
+import { reloadAfterWrite } from '../../../../../../core/http/reload-after-write';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../../core/services/toast.service';
@@ -155,6 +157,7 @@ interface VoidFailureOf {
 })
 export class CoinGrantsAuditPanelComponent {
   private readonly service = inject(CoinGrantsAuditService);
+  private readonly injector = inject(Injector);
   private readonly people = inject(UsersAuditService);
   private readonly economy = inject(StaffEconomyService);
   private readonly i18n = inject(I18nPort);
@@ -533,7 +536,7 @@ export class CoinGrantsAuditPanelComponent {
               student: this.names().get(voided.studentId) ?? this.i18n.t(`${KEYS}.people.unnamed`),
             }),
           );
-          this.entriesResource.reload();
+          reloadAfterWrite(this.entriesResource, this.injector);
         },
         error: (error: unknown) => {
           this.voidingId.set(null);

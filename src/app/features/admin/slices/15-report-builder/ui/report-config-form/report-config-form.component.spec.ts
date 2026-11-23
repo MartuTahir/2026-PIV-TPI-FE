@@ -12,18 +12,18 @@ import {
   ReportMetric,
   ReportMetricInfo,
 } from '../../../../data-access/reports.models';
-import {
-  TEMPLATE_NAME_REQUIRED_MESSAGE,
-  TemplateSaveRequest,
-} from '../../data-access/report-builder.models';
+import { TemplateSaveRequest } from '../../data-access/report-builder.models';
 import { REPORT_CONFIG_ERROR_MESSAGES } from '../../data-access/report-config.validation';
 import {
-  COURSE_REQUIRED_MESSAGE,
-  FUTURE_DATE_MESSAGE,
   ReportConfigFormComponent,
   UNKNOWN_AVAILABILITY_REASON,
   metricUnavailableReason,
 } from './report-config-form.component';
+
+/** Texts of the Spanish dictionary the form shows for each rule. */
+const TEMPLATE_NAME_REQUIRED_MESSAGE = 'Poné un nombre para la plantilla.';
+const COURSE_REQUIRED_MESSAGE = 'Indicá el curso del reporte.';
+const FUTURE_DATE_MESSAGE = 'No podés elegir una fecha futura.';
 
 const CATALOG: ReportMetricInfo[] = [
   { metric: 'ACTIVE_STUDENTS', sourceTeam: 'T03', availability: 'AVAILABLE', note: null },

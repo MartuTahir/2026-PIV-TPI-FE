@@ -1,14 +1,17 @@
 import { UserLookup } from '../../../data-access/user-lookup.service';
 import { ParameterHistoryEntry } from './parameter-history.model';
 import {
+  DEFAULT_HISTORY_AUTHOR_LABELS,
   HistoryAuthorLookups,
-  UNKNOWN_AUTHOR_LABEL,
   formatHistoryAuthor,
   historyAuthorIds,
   isSystemAuthor,
   toHistoryUserMap,
   withHistoryAuthors,
 } from './parameter-history.view';
+
+/** Label of an author the users directory could not name. */
+const UNKNOWN_AUTHOR_LABEL = DEFAULT_HISTORY_AUTHOR_LABELS.unknown;
 
 describe('formatHistoryAuthor', () => {
   it('should return Sistema with the SYSTEM label when there is no author', () => {

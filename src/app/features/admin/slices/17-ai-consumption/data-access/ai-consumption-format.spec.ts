@@ -4,7 +4,6 @@ import {
   CONSUMPTION_UUID_VISIBLE,
   abbreviateUuid,
   courseLabelOf,
-  isProfessorSentinel,
   moneyOf,
 } from './ai-consumption-format';
 
@@ -76,19 +75,6 @@ describe('moneyOf', () => {
 
     // THEN
     expect(formattedEs).toContain('1.234,50');
-  });
-});
-
-describe('isProfessorSentinel', () => {
-  it('isProfessorSentinel_zeroAndNonZeroAmounts_recognizesOnlyTheSentinel', () => {
-    // GIVEN
-    const amounts = ['0.0000', '0.0001'];
-
-    // WHEN
-    const results = amounts.map(isProfessorSentinel);
-
-    // THEN
-    expect(results).toEqual([true, false]);
   });
 });
 

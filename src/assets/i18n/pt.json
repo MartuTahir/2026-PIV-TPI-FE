@@ -13368,10 +13368,6 @@
       "T10": "Roadmap",
       "T12": "Backoffice"
     },
-    "placeholder": {
-      "title": "Seção em construção",
-      "description": "Esta seção está em construção. A equipe a completará em breve."
-    },
     "userDelete": {
       "title": "Excluir usuário",
       "codeTitle": "Confirme com seu código",
@@ -14780,10 +14776,7 @@
           "warningTitle": "Avisos de qualidade"
         },
         "amount": {
-          "unknown": "Sem dados",
-          "unknownHint": "Informação insuficiente; não significa zero.",
-          "exact": "Exato: {{ value }} créditos · {{ usd }}",
-          "usd": "Equivalente: {{ usd }}"
+          "unknown": "Sem dados"
         },
         "tokens": {
           "title": "Tokens",

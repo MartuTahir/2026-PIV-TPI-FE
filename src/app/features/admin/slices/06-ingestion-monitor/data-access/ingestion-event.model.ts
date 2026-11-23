@@ -1,6 +1,3 @@
-/** Maximum number of recent events requested from `GET /backoffice/reports/ingestion/events`. */
-export const INGESTION_EVENTS_LIMIT = 50;
-
 /**
  * Health of a source (HU21) as the backend computes it: `STALE` when it is late or never
  * published; otherwise `DEGRADED` when more than 5 % of its events failed; otherwise `HEALTHY`.

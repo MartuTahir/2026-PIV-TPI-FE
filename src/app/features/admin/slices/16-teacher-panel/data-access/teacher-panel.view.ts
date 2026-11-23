@@ -47,13 +47,6 @@ import {
  * so it can be tested as plain functions.
  */
 
-/** Semaphore of every risk level. It only accompanies the text, never replaces it. */
-export const RISK_SEMAPHORE: Readonly<Record<RiskLevel, string>> = {
-  RED: '🔴',
-  YELLOW: '🟡',
-  GREEN: '🟢',
-};
-
 /** Words of a student whose risk has not been computed yet. */
 export const RISK_NOT_COMPUTED_WORDS = 'Sin calcular';
 
@@ -552,30 +545,6 @@ export function toRiskFilter(value: string | undefined): RiskFilter {
   return RISK_LEVELS_BY_SEVERITY.find(level => level === value) ?? 'ALL';
 }
 
-/** Page in force, first and last position (1-based) it shows, and the number of pages. */
-export interface PageWindow {
-  page: number;
-  from: number;
-  to: number;
-  pageCount: number;
-}
-
-/**
- * Which rows a page shows. An empty list has one empty page, and a page outside the list is
- * brought back to the nearest one, so a page that no longer exists never leaves the table empty.
- *
- * @param page 1-based page asked for
- * @param pageSize rows per page
- * @param total rows in the whole list
- */
-export function pageWindow(page: number, pageSize: number, total: number): PageWindow {
-  const pageCount = Math.max(1, Math.ceil(total / pageSize));
-  const current = Math.min(Math.max(page, 1), pageCount);
-  const from = total === 0 ? 0 : (current - 1) * pageSize + 1;
-  const to = Math.min(current * pageSize, total);
-  return { page: current, from, to, pageCount };
-}
-
 /**
  * Columns of the student table. Every data column sorts from its header; the kit table sorts the
  * value of the row under the column key, so `toTableRows` keeps there what the column sorts by and
@@ -822,11 +791,6 @@ export function rowStudentIds(rows: readonly GenericTableRow[]): string[] {
     .map(row => row['id'])
     .filter((id): id is string => typeof id === 'string')
     .map(studentIdOfRowKey);
-}
-
-/** True when both lists hold the same ids in the same order. */
-export function sameIds(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((id, index) => id === b[index]);
 }
 
 /** Words of each cohort status in the course picker. */

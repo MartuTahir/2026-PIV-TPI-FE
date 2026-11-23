@@ -107,13 +107,6 @@ export function weekAgoIsoDate(now: Date = new Date()): string {
   return todayIsoDate(past);
 }
 
-/** Current instant as a `yyyy-MM-ddTHH:mm` value for a native `datetime-local` input, in local time. */
-export function nowLocalDateTime(now: Date = new Date()): string {
-  const hours = `${now.getHours()}`.padStart(2, '0');
-  const minutes = `${now.getMinutes()}`.padStart(2, '0');
-  return `${todayIsoDate(now)}T${hours}:${minutes}`;
-}
-
 /**
  * First day of the default period, the one that ends on the day of `now`: it
  * covers the requested days with both ends included, as the backend resolves

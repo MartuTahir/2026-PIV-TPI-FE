@@ -1,4 +1,3 @@
-import { HttpContext } from '@angular/common/http';
 import {
   DestroyRef,
   Injectable,
@@ -23,8 +22,7 @@ import {
 } from 'rxjs';
 
 import { I18nPort } from '../../../core/i18n';
-import { HttpGenericService } from '../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { PermissionsService } from '../../../core/services/permissions.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { TokenStoreService } from '../../../core/services/token-store.service';
@@ -259,7 +257,7 @@ export class AdminCourseCatalogService {
   private fetchSettings(id: string): Observable<Record<string, unknown> | null> {
     return this.httpService
       .get<CourseCohortItem>(courseCatalogCohortEndpoint(id), {
-        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        context: skipErrorToast(),
       })
       .pipe(
         map(cohort => cohort?.settings ?? null),
@@ -269,7 +267,7 @@ export class AdminCourseCatalogService {
 
   private fetchPage(page: number): Observable<CourseCohortPageResponse> {
     return this.httpService.get<CourseCohortPageResponse>(courseCatalogPageEndpoint(page), {
-      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      context: skipErrorToast(),
     });
   }
 

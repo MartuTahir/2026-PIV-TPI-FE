@@ -80,6 +80,19 @@ export function toConsumptionProblem(error: unknown): ConsumptionProblem {
 }
 
 /**
+ * Whether a read failed because the session or the permission no longer allows it: reading it
+ * again would fail the same way, so the screens do not retry it.
+ *
+ * @param error thrown value of the request, or null/undefined when it did not fail.
+ * @returns true for a 401 or a 403.
+ */
+export function deniedRead(error: unknown): boolean {
+  if (!error) return false;
+  const status = toConsumptionProblem(error).status;
+  return status === STATUS_UNAUTHENTICATED || status === STATUS_FORBIDDEN;
+}
+
+/**
  * Translation key of the message to show for a failure.
  *
  * @param problem failure as `toConsumptionProblem` reads it.

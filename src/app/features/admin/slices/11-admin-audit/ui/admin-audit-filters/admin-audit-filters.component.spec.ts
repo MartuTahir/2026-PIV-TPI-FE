@@ -29,7 +29,6 @@ import {
   INVERTED_RANGE_KEY,
   SEARCH_DEBOUNCE_MS,
   calculatePeriodBounds,
-  lastWeekRange,
 } from './admin-audit-filters.component';
 
 describe('AdminAuditFiltersComponent', () => {
@@ -584,16 +583,6 @@ describe('AdminAuditFiltersComponent', () => {
     expect(component.period()).toBe(DEFAULT_PERIOD);
     expect(component.customFrom()).toBe('');
     expect(component.customTo()).toBe('');
-  });
-
-  it('lastWeekRange_givenADay_returnsThePreviousWeekUpToThatDay', () => {
-    // GIVEN / WHEN
-    const midMonth = lastWeekRange(new Date(2026, 9, 28, 15, 30));
-    const acrossYear = lastWeekRange(new Date(2026, 0, 3, 0, 5));
-
-    // THEN
-    expect(midMonth).toEqual({ from: '2026-10-21', to: '2026-10-28' });
-    expect(acrossYear).toEqual({ from: '2025-12-27', to: '2026-01-03' });
   });
 
   it('eventMenu_toggleSingleEvent_updatesTriggerLabelToOneSelected', () => {

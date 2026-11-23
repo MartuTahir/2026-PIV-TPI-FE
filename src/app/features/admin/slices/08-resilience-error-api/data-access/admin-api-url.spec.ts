@@ -1,10 +1,6 @@
-import { BACKOFFICE_API_PREFIX, isAdminApiRequest } from './admin-api-url';
+import { isAdminApiRequest } from './admin-api-url';
 
 describe('isAdminApiRequest', () => {
-  it('uses the environment API base URL followed by the backoffice segment', () => {
-    expect(BACKOFFICE_API_PREFIX).toBe('/api/backoffice/');
-  });
-
   it('returns true for Backoffice endpoints including root and query strings', () => {
     expect(isAdminApiRequest('/api/backoffice')).toBe(true);
     expect(isAdminApiRequest('/api/backoffice/parameters')).toBe(true);

@@ -44,7 +44,11 @@ import {
 import { costIsUnpriced, creditUsdText } from '../../data-access/admin-ai-credit-format';
 import { AdminAiCreditsService } from '../../data-access/admin-ai-credits.service';
 import { domainLabel } from '../../data-access/ai-domain-labels';
-import { ConsumptionProblem, toConsumptionProblem } from '../../data-access/consumption-error';
+import {
+  ConsumptionProblem,
+  deniedRead,
+  toConsumptionProblem,
+} from '../../data-access/consumption-error';
 import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
 import { AdminCreditTokenUsageComponent } from '../../ui/admin-credit-token-usage/admin-credit-token-usage.component';
 import { ConsumptionPageHeadComponent } from '../../ui/consumption-page-head/consumption-page-head.component';
@@ -340,11 +344,4 @@ export class AiCreditsCoursePageComponent {
         })
       : creditUsdText(costs.costUsd, locale, unknown);
   }
-}
-
-/** Whether a read failed because the session or the permission no longer allows it. */
-function deniedRead(error: unknown): boolean {
-  if (!error) return false;
-  const status = toConsumptionProblem(error).status;
-  return status === 401 || status === 403;
 }

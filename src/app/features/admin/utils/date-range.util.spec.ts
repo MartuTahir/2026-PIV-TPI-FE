@@ -12,7 +12,6 @@ import {
   economyWindowBounds,
   extractIsoDate,
   isCourseInRange,
-  nowLocalDateTime,
   periodBoundsErrorKey,
   periodDays,
   todayIsoDate,
@@ -44,11 +43,6 @@ describe('date-range.util', () => {
   it('todayIsoDate_regularInstant_returnsTheLocalDate', () => {
     // GIVEN / WHEN / THEN
     expect(todayIsoDate(sample)).toBe('2026-01-05');
-  });
-
-  it('nowLocalDateTime_givenInstant_returnsTheLocalDateTimeToTheMinute', () => {
-    // GIVEN / WHEN / THEN
-    expect(nowLocalDateTime(sample)).toBe('2026-01-05T08:07');
   });
 
   it('periodLimits_reportRules_matchTheSys05Values', () => {

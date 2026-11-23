@@ -21,7 +21,7 @@
 
 .versions-scroll {
   max-width: 54rem;
-  padding-right: 0.5rem;
+  padding-right: var(--space-2);
 
   /* The versions scroll inside, so the header and the back link stay in view. */
   min-height: 14rem;

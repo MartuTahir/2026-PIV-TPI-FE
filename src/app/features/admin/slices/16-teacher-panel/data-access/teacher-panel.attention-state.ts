@@ -3,6 +3,7 @@ import { Signal, computed } from '@angular/core';
 import type { I18nPort } from '../../../../../core/i18n';
 
 import { StudentActivitySummary } from '../../../data-access/reports.models';
+import { sameIds } from '../../../utils/same-ids.util';
 
 import {
   ATTENTION_LIST_SIZE,
@@ -11,7 +12,6 @@ import {
   toAttentionRows,
 } from './teacher-panel.attention';
 import { StudentIdentity } from './teacher-panel.models';
-import { sameIds } from './teacher-panel.view';
 
 /** What the attention state reads from the page that owns it. */
 export interface AttentionStateSources<T extends StudentActivitySummary> {

@@ -26,7 +26,6 @@ import { Capability } from '../../core/services/permissions.service';
 import { TokenStoreService } from '../../core/services/token-store.service';
 import { UserCapabilitiesService } from '../../core/services/user-capabilities.service';
 
-import { AdminRoutePlaceholderComponent } from './slices/08-resilience-error-api/ui/admin-route-placeholder.component';
 import { BackofficeShellComponent } from './slices/08-resilience-error-api/backoffice-shell.component';
 import { AdminAuditPageComponent } from './slices/11-admin-audit/pages/admin-audit-page/admin-audit-page.component';
 import { ADMIN_ROUTES } from './admin.routes';
@@ -89,8 +88,6 @@ const REAL_ROUTE_PATHS = [
   'ai-consumption/systems',
 ];
 
-const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [];
-
 const REDIRECT_ROUTES: readonly (readonly [string, string])[] = [
   ['llm-providers', 'llm/providers'],
   ['calibration', 'llm/golden-set'],
@@ -116,7 +113,6 @@ describe('ADMIN_ROUTES', () => {
 
   const ALL_PATHS: readonly string[] = [
     ...REAL_ROUTE_PATHS,
-    ...PLACEHOLDER_ROUTES.map(([path]) => path),
     ...REDIRECT_ROUTES.map(([path]) => path),
   ];
 
@@ -135,12 +131,7 @@ describe('ADMIN_ROUTES', () => {
     });
   }
 
-  const LAZY_LOADED_PATHS: readonly string[] = [
-    ...REAL_ROUTE_PATHS,
-    ...PLACEHOLDER_ROUTES.map(([path]) => path),
-  ];
-
-  for (const path of LAZY_LOADED_PATHS) {
+  for (const path of REAL_ROUTE_PATHS) {
     it(`lazy-loads "${path}" via loadComponent instead of an eager component`, () => {
       const route = findRoute(path);
 
@@ -150,30 +141,12 @@ describe('ADMIN_ROUTES', () => {
     });
   }
 
-  for (const [path, expectedTitle] of PLACEHOLDER_ROUTES) {
-    it(`resolves "${path}" to the shared placeholder with a non-empty section title`, async () => {
-      const route = findRoute(path);
-
-      const resolvedComponent = await route.loadComponent?.();
-      expect(resolvedComponent).toBe(AdminRoutePlaceholderComponent);
-
-      const sectionTitle: unknown = route.data?.['sectionTitle'];
-      expect(typeof sectionTitle).toBe('string');
-      expect((sectionTitle as string).length).toBeGreaterThan(0);
-      expect(sectionTitle).toBe(expectedTitle);
-    });
-  }
-
-  it('gives a section title only to placeholder routes, the one screen that shows it', async () => {
-    // GIVEN
+  it('gives no route a section title, since no screen reads it', () => {
+    // GIVEN / WHEN
     const titled = BACKOFFICE_ROUTES.filter(route => route.data?.['sectionTitle'] !== undefined);
 
-    // WHEN
-    const screens: unknown[] = [];
-    for (const route of titled) screens.push(await route.loadComponent?.());
-
-    // THEN: a real screen never reads it, so on its route it would be dead copy
-    expect(screens.filter(screen => screen !== AdminRoutePlaceholderComponent)).toEqual([]);
+    // THEN: on a real screen it would be dead copy
+    expect(titled.map(route => route.path)).toEqual([]);
   });
 
   const SLICE_SCREENS: readonly (readonly [string, Type<unknown>])[] = [

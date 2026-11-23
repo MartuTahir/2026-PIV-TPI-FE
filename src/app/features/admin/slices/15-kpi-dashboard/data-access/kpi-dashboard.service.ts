@@ -1,8 +1,7 @@
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, computed, inject } from '@angular/core';
 
-import { HttpGenericService } from '../../../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { ReportExportFormat } from '../../07-admin-dashboard-shell/services/report-export.models';
 
@@ -140,7 +139,7 @@ export class KpiDashboardService {
     if (!this.session.isAuthenticated()) {
       return undefined;
     }
-    return { url: KPI_ENDPOINT, context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+    return { url: KPI_ENDPOINT, context: skipErrorToast() };
   });
 
   /** The KPIs of each course: the platform view without its consolidated entry. */

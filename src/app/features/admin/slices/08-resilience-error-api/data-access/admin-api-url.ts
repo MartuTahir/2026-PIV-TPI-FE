@@ -1,12 +1,6 @@
 import { environment } from '../../../../../../environments/environment';
 
-/**
- * URL prefix of every Backoffice service endpoint (parameters, reports, audit, LLM).
- * The API Gateway only publishes the service under `/api/backoffice/**`.
- * The trailing slash keeps lookalike paths such as `/api/backoffices` out of scope.
- */
-export const BACKOFFICE_API_PREFIX = `${environment.apiUrl}/backoffice/`;
-
+/** Root of every Backoffice service endpoint; the Gateway only publishes `/api/backoffice/**`. */
 const BACKOFFICE_BASE = `${environment.apiUrl}/backoffice`;
 
 /**

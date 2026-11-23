@@ -49,6 +49,7 @@ import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint
 
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
+import { sameIds } from '../../../../utils/same-ids.util';
 import { BackofficeStatusService } from '../../../07-admin-dashboard-shell/data-access/backoffice-status.service';
 import { serviceWhenAllowed } from '../../../07-admin-dashboard-shell/data-access/when-allowed';
 import { FreshnessHeaderBadgeComponent } from '../../../06-ingestion-monitor/ui/freshness-header-badge/freshness-header-badge.component';
@@ -83,7 +84,6 @@ import {
   platformRowKey,
   riskFilterItems,
   rowStudentIds,
-  sameIds,
   toCourseHeading,
   toRiskFilter,
   toStudentRows,

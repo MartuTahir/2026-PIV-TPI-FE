@@ -1,10 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   computed,
+  DestroyRef,
   effect,
   inject,
+  Injector,
   linkedSignal,
   signal,
   untracked,
@@ -24,6 +25,7 @@ import {
   GenericSubtitle,
 } from '@2026-p4-fe/ui';
 
+import { reloadAfterWrite } from '../../../../../../core/http/reload-after-write';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
@@ -106,6 +108,7 @@ const SAFE_STATUS_MESSAGE_KEYS: Readonly<Record<number, string>> = {
 })
 export class ReportBuilderPageComponent {
   private readonly systemSettings = inject(SystemSettingsService);
+  private readonly injector = inject(Injector);
   readonly reportLimits = computed(() => this.systemSettings.settings().reportLimits);
   private readonly reportBuilder = inject(ReportBuilderService);
   private readonly i18n = inject(I18nPort);
@@ -389,7 +392,7 @@ export class ReportBuilderPageComponent {
         next: saved => {
           this.saving.set(false);
           this.savedTemplateName.set(saved.name);
-          this.templatesResource.reload();
+          reloadAfterWrite(this.templatesResource, this.injector);
         },
         error: (error: unknown) => {
           this.saving.set(false);

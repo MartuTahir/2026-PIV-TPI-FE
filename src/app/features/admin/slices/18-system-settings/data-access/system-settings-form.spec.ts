@@ -40,7 +40,6 @@ import {
   sameDomains,
   sameTrustedDevices,
   toDraft,
-  validateInstitutionalDomain,
   validateInstitutionalDomains,
   validateNewDomainInput,
   validateOrganizationFaviconFile,
@@ -322,8 +321,6 @@ describe('system settings form', () => {
     expect(validateInstitutionalDomains(['user@domain.com'])).toBe(
       'admin.settings.errors.domainInvalid',
     );
-    expect(validateInstitutionalDomain('institucion.edu')).toBeNull();
-    expect(validateInstitutionalDomain('')).toBe('admin.settings.errors.domainRequired');
   });
 
   it('validates new candidate domain inputs, stripping leading @', () => {

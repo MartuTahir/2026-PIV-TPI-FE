@@ -29,7 +29,6 @@ import { ParameterEditModalComponent } from '../../../02-parameter-mutation/ui/p
 import {
   GlobalParameter,
   ParameterClassification,
-  isSystemParameter,
   parameterDisplayName,
 } from '../../data-access/global-parameter.model';
 import {
@@ -104,6 +103,29 @@ function stubResource<T>(state: {
     },
   };
   return fake;
+}
+
+/** System parameter keys of the seed (V35), for the rows of the fake that carry no `parameterType`. */
+const SEEDED_SYSTEM_KEYS = new Set<string>([
+  'PAR-06',
+  'PAR-07',
+  'PAR-10',
+  'PAR-11',
+  'PAR-14',
+  'PAR-15',
+  'PAR-16',
+  'PAR-17',
+  'PAR-18',
+  'PAR-22',
+  'PAR-23',
+  'PAR-24',
+  'PAR-26',
+  'PAR-27',
+]);
+
+/** Tab of a row as the Backoffice classifies it: its `parameterType`, else the seeded keys. */
+function isSystemParameter(param: Pick<GlobalParameter, 'key' | 'parameterType'>): boolean {
+  return param.parameterType ? param.parameterType === 'SYSTEM' : SEEDED_SYSTEM_KEYS.has(param.key);
 }
 
 /**

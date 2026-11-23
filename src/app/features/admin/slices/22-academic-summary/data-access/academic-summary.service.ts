@@ -1,9 +1,7 @@
-import { HttpContext } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, finalize, forkJoin, map, of, tap } from 'rxjs';
 
-import { HttpGenericService } from '../../../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import { CourseLookupService } from '../../../data-access/course-lookup.service';
 import {
   ReportDimensionFilter,
@@ -18,8 +16,6 @@ import {
   REPORT_RUN_ENDPOINT,
   mapReportRowToAcademicCourse,
 } from './academic-summary.models';
-
-const quiet = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
 
 /**
  * The page of courses the summary asks for. The Backoffice filters, sorts and pages every course
@@ -70,7 +66,7 @@ export class AcademicSummaryService {
    */
   fetchOverview(): Observable<PlatformOverview | null> {
     return this.httpService
-      .get<PlatformOverview>(PLATFORM_OVERVIEW_ENDPOINT, { context: quiet() })
+      .get<PlatformOverview>(PLATFORM_OVERVIEW_ENDPOINT, { context: skipErrorToast() })
       .pipe(catchError(() => of(null)));
   }
 
@@ -104,7 +100,9 @@ export class AcademicSummaryService {
     };
 
     return this.httpService
-      .post<ReportRunResponse, ReportRunRequest>(REPORT_RUN_ENDPOINT, body, { context: quiet() })
+      .post<ReportRunResponse, ReportRunRequest>(REPORT_RUN_ENDPOINT, body, {
+        context: skipErrorToast(),
+      })
       .pipe(catchError(() => of(null)));
   }
 

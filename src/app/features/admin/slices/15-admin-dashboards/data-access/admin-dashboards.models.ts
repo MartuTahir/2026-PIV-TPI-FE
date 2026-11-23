@@ -3,12 +3,6 @@ import { Observable } from 'rxjs';
 
 import { HttpAdminAccountingSource } from './http-admin-accounting-source.service';
 
-export interface DashboardMetricSummary {
-  readonly label: string;
-  readonly value: number | string;
-  readonly unit?: string;
-}
-
 /** External contract DTO from tpi-course#199: GET /api/course/course-cohorts/summary */
 export interface CourseCohortsSummaryDto {
   readonly cohorts: {

@@ -1,11 +1,10 @@
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { Observable } from 'rxjs';
 
 import { API } from '../../../../../core/config/api.config';
-import { HttpGenericService } from '../../../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 
@@ -54,7 +53,7 @@ export class OrganizationGitIntegrationService {
         if (this.tokenStore.organizationId() === null) return undefined;
         return {
           url: API.adminOrganizationGitIntegration,
-          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          context: skipErrorToast(),
         };
       },
       { parse: value => this.parseIntegration(value) },
@@ -65,7 +64,7 @@ export class OrganizationGitIntegrationService {
     return this.http.post<OrganizationGitInstallationStart>(
       `${API.adminOrganizationGitIntegration}/installations`,
       { returnPath },
-      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+      { context: skipErrorToast() },
     );
   }
 

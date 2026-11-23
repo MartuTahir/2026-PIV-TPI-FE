@@ -1,10 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   computed,
+  DestroyRef,
   effect,
   inject,
+  Injector,
   input,
   linkedSignal,
   signal,
@@ -25,6 +26,7 @@ import {
 
 import { PAGE_SIZE, persistedPageSize } from '../../../../../../core/pagination';
 import { valueOr } from '../../../../../../core/http';
+import { reloadAfterWrite } from '../../../../../../core/http/reload-after-write';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
@@ -91,6 +93,7 @@ export const ALERTS_POLL_INTERVAL_MS = 5 * 60 * 1000;
 })
 export class AlertsPageComponent {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly alertsList = viewChild(ActiveAlertsListComponent);
   private readonly manualList = viewChild(ManualAlertsListComponent);
   readonly alertToDelete = signal<Alert | null>(null);
@@ -477,7 +480,7 @@ export class AlertsPageComponent {
             `admin.alerts.feedback.${threshold ? 'thresholdUpdated' : 'thresholdCreated'}`,
           ),
         );
-        this.thresholdsResource.reload();
+        reloadAfterWrite(this.thresholdsResource, this.injector);
       },
       error: (err: unknown) => {
         this.isMutating.set(false);
@@ -643,7 +646,7 @@ export class AlertsPageComponent {
         this.isMutating.set(false);
         this.cancelDeleteThreshold();
         this.feedbackSuccess.set(this.i18n.t('admin.alerts.feedback.thresholdDeleted'));
-        this.thresholdsResource.reload();
+        reloadAfterWrite(this.thresholdsResource, this.injector);
       },
       error: (err: unknown) => {
         this.isMutating.set(false);
@@ -686,7 +689,7 @@ export class AlertsPageComponent {
         this.isNotifying.set(false);
         this.closeNotifyModal();
         this.feedbackSuccess.set(this.i18n.t('admin.alerts.feedback.notifySent'));
-        this.alertsResource.reload();
+        reloadAfterWrite(this.alertsResource, this.injector);
       },
       error: () => {
         this.isNotifying.set(false);
@@ -722,8 +725,8 @@ export class AlertsPageComponent {
         // The new alert is listed in its own tab: show it there.
         this.activeTab.set('manual');
         this.manualPage.set(0);
-        this.manualAlertsResource.reload();
-        this.summaryResource.reload();
+        reloadAfterWrite(this.manualAlertsResource, this.injector);
+        reloadAfterWrite(this.summaryResource, this.injector);
       },
       error: (err: unknown) => {
         this.isSendingManualAlert.set(false);

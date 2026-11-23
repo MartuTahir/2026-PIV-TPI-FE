@@ -61,17 +61,6 @@ import {
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import { defaultPeriodStartIsoDate, todayIsoDate } from '../../../../utils/date-range.util';
 
-/** Message shown when a non-ADMIN leaves the course empty (only ADMIN reads the whole platform). */
-// i18n-exempt: Spanish fallback; the dictionaries hold the translation
-export const COURSE_REQUIRED_MESSAGE = 'Indicá el curso del reporte.';
-
-/** Message shown on a date field when the picked day is in the future. */
-// i18n-exempt: Spanish fallback; the dictionaries hold the translation
-export const FUTURE_DATE_MESSAGE = 'No podés elegir una fecha futura.';
-
-/** Message shown on the start field when it is later than the end date. */
-export const START_AFTER_END_MESSAGE = 'La fecha de inicio no puede ser posterior a la de fin.';
-
 /** Sections of the definition; only the active one is shown, to keep the form short. */
 export type FilterTab = 'metrics' | 'groupBy' | 'risk';
 

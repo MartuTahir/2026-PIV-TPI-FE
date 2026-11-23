@@ -1,10 +1,9 @@
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Observable, forkJoin, from, map, mergeMap, of, switchMap, toArray } from 'rxjs';
 
-import { HttpGenericService } from '../../../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 
 import {
   ReportConfig,
@@ -21,9 +20,6 @@ import {
   REPORT_RUN_ENDPOINT,
   REPORT_TEMPLATES_ENDPOINT,
 } from './report-builder.models';
-
-/** The report-builder page shows safe local fallbacks for these failures. */
-const quiet = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
 
 /**
  * Pages of one report asked at the same time. One at a time: the backend recomputes every row of
@@ -66,7 +62,7 @@ export class ReportBuilderService {
   metricsResource(): HttpResourceRef<ReportMetricInfo[] | undefined> {
     return this.httpService.resource<ReportMetricInfo[]>(() => ({
       url: REPORT_METRICS_ENDPOINT,
-      context: quiet(),
+      context: skipErrorToast(),
     }));
   }
 
@@ -74,7 +70,7 @@ export class ReportBuilderService {
   templatesResource(): HttpResourceRef<ReportTemplate[] | undefined> {
     return this.httpService.resource<ReportTemplate[]>(() => ({
       url: REPORT_TEMPLATES_ENDPOINT,
-      context: quiet(),
+      context: skipErrorToast(),
     }));
   }
 
@@ -110,7 +106,7 @@ export class ReportBuilderService {
       params: request,
       stream: ({ params }) =>
         this.httpService.post<ReportRunResponse, ReportRunRequest>(REPORT_RUN_ENDPOINT, params, {
-          context: quiet(),
+          context: skipErrorToast(),
         }),
     });
   }
@@ -147,7 +143,7 @@ export class ReportBuilderService {
                   size: DIMENSION_VALUES_SIZE,
                   sort: [dimension],
                 },
-                { context: quiet() },
+                { context: skipErrorToast() },
               )
               .pipe(
                 map(answer => [
@@ -173,7 +169,7 @@ export class ReportBuilderService {
     return this.httpService.post<ReportTemplate, ReportTemplate>(
       REPORT_TEMPLATES_ENDPOINT,
       template,
-      { context: quiet() },
+      { context: skipErrorToast() },
     );
   }
 
@@ -211,7 +207,7 @@ export class ReportBuilderService {
     return this.httpService.post<ReportRunResponse, ReportRunRequest>(
       REPORT_RUN_ENDPOINT,
       { ...request, page, size: MAX_PAGE_SIZE },
-      { context: quiet() },
+      { context: skipErrorToast() },
     );
   }
 }

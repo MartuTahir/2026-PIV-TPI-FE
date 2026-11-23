@@ -29,35 +29,6 @@ export function normalizeCourseBudgetUsd(
   return integer.length <= 8 ? `${integer}.${(match[3] ?? '').padEnd(4, '0')}` : null;
 }
 
-/** Starts the editor from a stored total: empty for zero, local separator, two to four decimals. */
-export function courseBudgetDraftUsd(totalUsd: string, decimalSeparator: '.' | ','): string {
-  const normalized = normalizeCourseBudgetUsd(totalUsd, false);
-  if (normalized === null) return totalUsd;
-  const [integer, fraction] = normalized.split('.');
-  if (integer === '0' && /^0+$/.test(fraction)) return '';
-  let shown = fraction.replace(/0+$/, '').padEnd(2, '0');
-  // Three decimals would read as a thousands separator, which the editor rejects.
-  if (shown.length === 3) shown = shown.padEnd(4, '0');
-  return `${integer}${decimalSeparator}${shown}`;
-}
-
-export type CourseBudgetAmountError =
-  'amount' | 'amountLimit' | 'amountDecimals' | 'amountAmbiguous';
-
-/** Classifies only actionable input errors; the server still validates the submitted amount. */
-export function courseBudgetAmountError(
-  input: string,
-  dotIsDecimal = false,
-): CourseBudgetAmountError | null {
-  const value = input.trim();
-  if (normalizeCourseBudgetUsd(value, true, dotIsDecimal) !== null) return null;
-  // Valid digits rejected only for reading as thousands: the admin needs to know it is the decimals.
-  if (normalizeCourseBudgetUsd(value, false) !== null) return 'amountAmbiguous';
-  if (/^\d{9,}(?:[.,]\d*)?$/.test(value)) return 'amountLimit';
-  if (/^\d+[.,]\d{5,}$/.test(value)) return 'amountDecimals';
-  return 'amount';
-}
-
 /** Rejects absent, mixed-cohort or incompatible reads rather than turning them into zero. */
 export function courseBudgetReadsMatch(
   course: string,

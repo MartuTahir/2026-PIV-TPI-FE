@@ -1,9 +1,7 @@
-import { HttpContext } from '@angular/common/http';
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 
-import { HttpGenericService } from '../../../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import { SpringPagedModel, toSpringPage } from '../../../../../core/pagination';
 import { isCohortId } from '../../../data-access/course-lookup.service';
 
@@ -186,7 +184,7 @@ export class SurveyCommentsService {
     this.inFlight = this.http
       .get<CommentsApiResponse>(surveyCommentsEndpoint(cohortId), {
         params: { page: this.nextPage, size: COMMENTS_PAGE_SIZE },
-        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        context: skipErrorToast(),
       })
       .subscribe({
         next: response => this.accept(response),

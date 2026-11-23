@@ -1,8 +1,3 @@
-import {
-  PlatformApprovalRate,
-  PlatformRiskCounts,
-  PlatformRiskDistribution,
-} from '../../07-admin-dashboard-shell/data-access/platform-overview.models';
 import { ReportMetric, ReportRow } from '../../../data-access/reports.models';
 
 export {
@@ -38,14 +33,6 @@ export interface AcademicCourseRow {
   /** Count or percentage of late submissions. */
   lateSubmissions: number | null;
   [key: string]: string | number | boolean | null;
-}
-
-/** Top-level platform KPIs summary. */
-export interface AcademicSummaryKpis {
-  generatedAt: string;
-  approvalRate: PlatformApprovalRate;
-  riskDistribution: PlatformRiskDistribution;
-  riskCounts: PlatformRiskCounts | null;
 }
 
 /** Metrics requested to the report run endpoint for the academic summary. */

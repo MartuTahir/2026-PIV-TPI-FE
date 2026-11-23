@@ -35,12 +35,10 @@ import {
   livesHeartsView,
   livesSourceNoteKey,
   MAX_DRAWN_HEARTS,
-  pageWindow,
   platformRowKey,
   riskFilterItems,
   riskWords,
   rowStudentIds,
-  sameIds,
   studentIdOfRowKey,
   DETAIL_ACTION,
   REMIND_ACTION,
@@ -121,21 +119,6 @@ describe('platformRowKey', () => {
     // GIVEN / WHEN / THEN
     expect(studentIdOfRowKey(platformRowKey('C-1', 'stu-1'))).toBe('stu-1');
     expect(studentIdOfRowKey('stu-1')).toBe('stu-1');
-  });
-});
-
-describe('sameIds', () => {
-  it('sameIds_sameIdsInTheSameOrder_isTrueEvenForAnotherArray', () => {
-    // GIVEN / WHEN / THEN
-    expect(sameIds(['stu-1', 'stu-2'], ['stu-1', 'stu-2'])).toBe(true);
-    expect(sameIds([], [])).toBe(true);
-  });
-
-  it('sameIds_anotherIdLengthOrOrder_isFalse', () => {
-    // GIVEN / WHEN / THEN
-    expect(sameIds(['stu-1', 'stu-2'], ['stu-1', 'stu-3'])).toBe(false);
-    expect(sameIds(['stu-1', 'stu-2'], ['stu-1'])).toBe(false);
-    expect(sameIds(['stu-1', 'stu-2'], ['stu-2', 'stu-1'])).toBe(false);
   });
 });
 
@@ -1761,58 +1744,6 @@ describe('toRiskFilter', () => {
     // GIVEN / WHEN / THEN: the two menus share the page, their ids must not cross
     expect(toRiskFilter('WORSENED')).toBe('ALL');
     expect(toTrendFilter('RED')).toBe('ALL');
-  });
-});
-
-describe('pageWindow', () => {
-  it('pageWindow_firstPage_showsTheFirstRows', () => {
-    // GIVEN / WHEN
-    const window = pageWindow(1, 10, 42);
-
-    // THEN
-    expect(window).toEqual({ page: 1, from: 1, to: 10, pageCount: 5 });
-  });
-
-  it('pageWindow_lastPartialPage_endsAtTheTotal', () => {
-    // GIVEN / WHEN
-    const window = pageWindow(5, 10, 42);
-
-    // THEN
-    expect(window).toEqual({ page: 5, from: 41, to: 42, pageCount: 5 });
-  });
-
-  it('pageWindow_exactMultiple_hasNoEmptyLastPage', () => {
-    // GIVEN / WHEN
-    const window = pageWindow(2, 10, 20);
-
-    // THEN
-    expect(window.pageCount).toBe(2);
-    expect(window.to).toBe(20);
-  });
-
-  it('pageWindow_pageBeyondTheEnd_comesBackToTheLastPage', () => {
-    // GIVEN: the list shrank while the user was on a later page
-    // WHEN
-    const window = pageWindow(9, 10, 12);
-
-    // THEN
-    expect(window).toEqual({ page: 2, from: 11, to: 12, pageCount: 2 });
-  });
-
-  it('pageWindow_pageBeforeTheStart_comesBackToTheFirstPage', () => {
-    // GIVEN / WHEN
-    const window = pageWindow(0, 10, 12);
-
-    // THEN
-    expect(window.page).toBe(1);
-  });
-
-  it('pageWindow_emptyList_hasOneEmptyPage', () => {
-    // GIVEN / WHEN
-    const window = pageWindow(1, 10, 0);
-
-    // THEN
-    expect(window).toEqual({ page: 1, from: 0, to: 0, pageCount: 1 });
   });
 });
 

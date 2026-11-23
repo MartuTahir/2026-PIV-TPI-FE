@@ -1,4 +1,3 @@
-import { HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -21,9 +20,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
-import { HttpGenericService } from '../../../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import {
   AffectedStudentItem,
@@ -249,7 +247,7 @@ export class AlertNotifyModalComponent {
 
     this.http
       .get<TeacherPanelResponse>(endpoint, {
-        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        context: skipErrorToast(),
       })
       .subscribe({
         next: panel => {

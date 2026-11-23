@@ -36,7 +36,6 @@ import {
   defaultPeriodStartIsoDate,
   periodBoundsErrorKey,
   todayIsoDate,
-  weekAgoIsoDate,
 } from '../../../../utils/date-range.util';
 import { AuditFilters } from '../../data-access/admin-audit.models';
 import {
@@ -458,16 +457,6 @@ export function defaultCustomRange(
   defaultDays: number = DEFAULT_SYSTEM_SETTINGS.reportLimits.defaultDays,
 ): { from: string; to: string } {
   return { from: defaultPeriodStartIsoDate(today, defaultDays), to: todayIsoDate(today) };
-}
-
-/**
- * The 7-day range helper from a week ago up to `today`.
- *
- * @param today the day the range ends on; defaults to the current one
- * @returns both days, `yyyy-MM-dd` in local time
- */
-export function lastWeekRange(today: Date = new Date()): { from: string; to: string } {
-  return { from: weekAgoIsoDate(today), to: todayIsoDate(today) };
 }
 
 /**

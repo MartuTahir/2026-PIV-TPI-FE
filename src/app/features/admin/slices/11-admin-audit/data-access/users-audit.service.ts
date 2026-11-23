@@ -4,7 +4,7 @@ import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/comm
 import { EMPTY, Observable, expand, last, map, of } from 'rxjs';
 
 import { API } from '../../../../../core/config/api.config';
-import { HttpGenericService } from '../../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 
@@ -127,7 +127,7 @@ export class UsersAuditService {
     return this.httpService
       .get<{ items?: DirectoryItem[] | null } | DirectoryItem[]>(API.users, {
         params: wanted === '' ? { page: 0, size } : { q: wanted, page: 0, size },
-        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        context: skipErrorToast(),
       })
       .pipe(
         // An older users-service ignores q/page/size and answers the whole active directory as a

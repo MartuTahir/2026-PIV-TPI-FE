@@ -1,5 +1,5 @@
 import { DestroyRef, Injectable, Injector, computed, inject } from '@angular/core';
-import { HttpContext, HttpParams } from '@angular/common/http';
+import { HttpParams } from '@angular/common/http';
 import { toObservable } from '@angular/core/rxjs-interop';
 import {
   EMPTY,
@@ -14,8 +14,7 @@ import {
 } from 'rxjs';
 
 import { API } from '../../../../../core/config/api.config';
-import { HttpGenericService } from '../../../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import {
   AdminCourseCatalogService,
   CourseCatalogEntry,
@@ -23,7 +22,7 @@ import {
 import { AdminUsersService } from '../../../data-access/admin-users.service';
 import { AdminUser } from '../../../data-access/admin-users.model';
 import { OrganizationScopedStorageService } from '../../../../../core/organization/organization-scoped-storage.service';
-import { economyWindowBounds } from '../../../utils/date-range.util';
+import { economyWindowBounds, extractIsoDate } from '../../../utils/date-range.util';
 import {
   ADMIN_ACCOUNTING_SOURCE,
   AccountingMetricsData,
@@ -113,12 +112,6 @@ function toCourseMarketMetrics(dto: MarketCourseSalesSummaryDto): MarketMetricsD
     failedOrders: failed,
     orderStatusDistribution: orderStatusDistribution(confirmed, failed),
   };
-}
-
-function extractIsoDate(dateStr?: string | null): string {
-  if (!dateStr) return '';
-  const trimmed = dateStr.trim();
-  return /^\d{4}-\d{2}-\d{2}/.test(trimmed) ? trimmed.slice(0, 10) : '';
 }
 
 /** Freshness window (5 minutes) for accounting metrics to prevent excessive requests. */
@@ -216,7 +209,7 @@ export class AdminDashboardsService {
         return this.http
           .get<CourseCohortsSummaryDto>(API.courseCohortsSummary, {
             params,
-            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+            context: skipErrorToast(),
           })
           .pipe(
             map(summary => {
@@ -266,7 +259,7 @@ export class AdminDashboardsService {
     return this.http
       .get<UserAdminStatsDto>(API.adminUserStats, {
         params,
-        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        context: skipErrorToast(),
       })
       .pipe(
         map(stats => {
@@ -340,7 +333,7 @@ export class AdminDashboardsService {
     if (to) {
       params = params.set('to', to);
     }
-    const options = { params, context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+    const options = { params, context: skipErrorToast() };
 
     if (courseId) {
       return this.http
@@ -461,7 +454,7 @@ export class AdminDashboardsService {
       this.http
         .get<CourseParticipantsPageDto>(url, {
           params: { page, size: PARTICIPANTS_PAGE_SIZE },
-          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          context: skipErrorToast(),
         })
         .pipe(
           switchMap(res => {
@@ -580,7 +573,7 @@ export class AdminDashboardsService {
   ): Observable<EconomySummaryDto> {
     return this.http.get<EconomySummaryDto>(API.accountingCourseEconomySummary(courseId), {
       params,
-      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      context: skipErrorToast(),
     });
   }
 

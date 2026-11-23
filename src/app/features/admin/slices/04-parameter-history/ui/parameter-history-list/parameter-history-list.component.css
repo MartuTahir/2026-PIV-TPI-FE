@@ -11,8 +11,8 @@
 
 .version {
   display: grid;
-  gap: 0.5rem;
-  padding: 1rem 0;
+  gap: var(--space-2);
+  padding: var(--space-4) 0;
   border-top: 1px solid var(--tpi-border);
 }
 
@@ -24,7 +24,7 @@
 .version-head {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .in-force {
@@ -86,7 +86,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto 1rem auto;
   align-items: baseline;
-  column-gap: 0.5rem;
+  column-gap: var(--space-2);
 }
 
 .change.is-initial {

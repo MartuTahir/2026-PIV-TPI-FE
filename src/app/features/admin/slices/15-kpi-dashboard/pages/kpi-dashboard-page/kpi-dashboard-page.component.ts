@@ -53,6 +53,7 @@ import { CourseLookupService, isCohortId } from '../../../../data-access/course-
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import { isCourseInRange } from '../../../../utils/date-range.util';
 import { formatCount, formatNps, formatPercent } from '../../../../utils/kpi-format.util';
+import { sameIds } from '../../../../utils/same-ids.util';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ExportService } from '../../../../../../core/services/export.service';
 import { CsatKpi, CsatKpiStatus, NpsKpi, csatKpiStatus } from '../../data-access/csat-kpi.models';
@@ -106,14 +107,6 @@ const COURSE_KPI_SORT_COLUMNS: Readonly<Record<string, CourseKpiSortColumn | und
   participationPct: 'participation',
   status: 'status',
 };
-
-/** Whether two lists of course ids are the same, in the same order (null for every course). */
-const sameIds = (left: readonly string[] | null, right: readonly string[] | null): boolean =>
-  left === right ||
-  (left !== null &&
-    right !== null &&
-    left.length === right.length &&
-    left.every((id, index) => id === right[index]));
 
 /** Tabs of the page: the consolidated view and one card per course (HU22 / S3-25). */
 export type KpiTab = 'general' | 'courses';

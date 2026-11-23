@@ -1,4 +1,4 @@
-import { eventScope, INGESTION_EVENTS_LIMIT, IngestedEvent } from './ingestion-event.model';
+import { eventScope, IngestedEvent } from './ingestion-event.model';
 
 describe('ingestion-event.model', () => {
   const baseEvent: IngestedEvent = {
@@ -17,7 +17,6 @@ describe('ingestion-event.model', () => {
     expect(baseEvent.sourceTeam).toBe('T03');
     expect(baseEvent.topic).toBe('challenges.events');
     expect(baseEvent.eventType).toBe('CHALLENGE_COMPLETED');
-    expect(INGESTION_EVENTS_LIMIT).toBe(50);
   });
 
   it('eventScope_knownUnknownOrMissingValue_returnsTheScopeOrNull', () => {

@@ -51,7 +51,7 @@ import type {
   CourseBudgetChange,
 } from '../../data-access/admin-course-budget.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
-import { toConsumptionProblem } from '../../data-access/consumption-error';
+import { deniedRead, toConsumptionProblem } from '../../data-access/consumption-error';
 import {
   courseCreditsTotalError,
   creditsToUsd,
@@ -82,13 +82,6 @@ function problemCode(error: unknown): string | null {
     typeof body.code === 'string'
     ? body.code
     : null;
-}
-
-/** Whether a read failed because the session or the permission no longer allows it. */
-function deniedRead(error: unknown): boolean {
-  if (!error) return false;
-  const status = toConsumptionProblem(error).status;
-  return status === 401 || status === 403;
 }
 
 type BudgetPhase =

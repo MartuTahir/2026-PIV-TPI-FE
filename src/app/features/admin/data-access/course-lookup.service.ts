@@ -1,11 +1,10 @@
-import { HttpContext, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, Signal, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, catchError, map, mergeMap, of, timeout } from 'rxjs';
 
 import { I18nPort } from '../../../core/i18n';
-import { HttpGenericService } from '../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { ApiError } from '../../../core/models/problem-details.model';
 import { cohortDisplayName } from '../../courses/data-access/cohort-settings.models';
 import { AdminCourseCatalogService } from './admin-course-catalog.service';
@@ -95,7 +94,7 @@ export class CourseLookupService {
           id =>
             this.httpService
               .get<CohortNameResponse>(courseCohortEndpoint(id), {
-                context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+                context: skipErrorToast(),
               })
               .pipe(
                 timeout(5000),

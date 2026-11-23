@@ -303,7 +303,7 @@
                 </generic-title>
                 <app-help-hint [topic]="help.starDistribution" />
               </div>
-              <!-- ui-kit#360: in the donut view the kit clips the fifth legend entry (fixed viewBox). -->
+              <!-- Bars, not a donut: chosen while the kit clipped the fifth legend entry (ui-kit#360, now fixed). -->
               <app-dashboard-accessible-chart
                 chartType="bar"
                 [caption]="'admin.kpiDashboard.distribution.chartCaption' | t"

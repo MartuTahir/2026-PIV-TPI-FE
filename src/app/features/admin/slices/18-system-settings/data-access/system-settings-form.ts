@@ -378,20 +378,6 @@ export function parseDomainInputs(raw: string): string[] {
 }
 
 /**
- * Backward compatibility check for a single domain name.
- */
-export function validateInstitutionalDomain(domain: string): string | null {
-  const trimmed = normalizeDomainString(domain);
-  if (!trimmed) {
-    return 'admin.settings.errors.domainRequired';
-  }
-  if (!INSTITUTIONAL_DOMAIN_PATTERN.test(trimmed)) {
-    return 'admin.settings.errors.domainInvalid';
-  }
-  return null;
-}
-
-/**
  * Client-side check of a picked logo, mirroring what the model accepts: an SVG, PNG or
  * WebP file of at most `MAX_ORGANIZATION_LOGO_BYTES`. UX only: the model validates again
  * whatever the backend returns.

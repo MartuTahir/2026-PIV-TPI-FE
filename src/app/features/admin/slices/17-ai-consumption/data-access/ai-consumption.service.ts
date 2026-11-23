@@ -1,4 +1,4 @@
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
@@ -14,8 +14,7 @@ import {
   toArray,
 } from 'rxjs';
 
-import { HttpGenericService } from '../../../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import { LlmScope } from '../../09-llm-providers/data-access/llm-provider.models';
 
 import {
@@ -192,7 +191,7 @@ export class AiConsumptionService {
                 `${AI_CONSUMPTION_API_BASE}/domains/${encodeURIComponent(domain)}`,
                 {
                   params: toFilterParams(params),
-                  context: quietContext(),
+                  context: skipErrorToast(),
                 },
               )
               .pipe(
@@ -278,7 +277,7 @@ export class AiConsumptionService {
     }
     return this.httpService.get<UsersConsumption>(`${AI_CONSUMPTION_API_BASE}/users`, {
       params,
-      context: quietContext(),
+      context: skipErrorToast(),
     });
   }
 
@@ -351,7 +350,7 @@ export class AiConsumptionService {
     const url = `${keyFundsPath(scope, credentialId)}${kind === 'TOP_UP' ? '/top-ups' : ''}`;
     const options = {
       headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
-      context: quietContext(),
+      context: skipErrorToast(),
     };
     return kind === 'TOP_UP'
       ? this.httpService.post<CredentialFunds, ProviderFundsRequest>(url, body, options)
@@ -369,7 +368,7 @@ export class AiConsumptionService {
     return this.httpService.put<CourseBudget, CourseBudgetRequest>(
       `${AI_COURSES_API_BASE}/${encodeURIComponent(courseCohortId)}/ai-budget`,
       body,
-      { context: quietContext() },
+      { context: skipErrorToast() },
     );
   }
 
@@ -378,7 +377,7 @@ export class AiConsumptionService {
   ): HttpResourceRef<T | undefined> {
     return this.httpService.resource<T>(() => {
       const current = request();
-      return current && { ...current, context: quietContext() };
+      return current && { ...current, context: skipErrorToast() };
     });
   }
 }
@@ -401,13 +400,4 @@ function keyFundsPath(scope: LlmScope, credentialId: string): string {
     default:
       return `/llm/courses/${encodeURIComponent(scope.courseId)}/provider-credentials/${id}/funds`;
   }
-}
-
-/**
- * Context of every consumption request: the screen shows the failure, so no global toast.
- *
- * @returns the context.
- */
-function quietContext(): HttpContext {
-  return new HttpContext().set(SKIP_ERROR_TOAST, true);
 }

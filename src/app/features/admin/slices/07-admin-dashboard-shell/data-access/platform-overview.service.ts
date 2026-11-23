@@ -1,8 +1,7 @@
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
-import { HttpGenericService } from '../../../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import { PLATFORM_OVERVIEW_ENDPOINT, PlatformOverview } from './platform-overview.models';
 
 /**
@@ -26,7 +25,7 @@ export class PlatformOverviewService {
       enabled()
         ? {
             url: PLATFORM_OVERVIEW_ENDPOINT,
-            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+            context: skipErrorToast(),
           }
         : undefined,
     );

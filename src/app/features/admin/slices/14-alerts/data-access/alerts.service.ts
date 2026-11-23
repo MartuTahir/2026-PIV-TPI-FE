@@ -178,7 +178,7 @@ export class AlertsService {
     return this.http.post<Alert, AlertNotificationRequest>(
       `${ALERTS_ENDPOINT}/${id}/notify`,
       request ?? {},
-      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+      { context: skipErrorToast() },
     );
   }
 

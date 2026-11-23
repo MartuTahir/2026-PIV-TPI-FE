@@ -1,4 +1,4 @@
-import { HttpContext, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
   catchError,
@@ -12,9 +12,8 @@ import {
   timer,
 } from 'rxjs';
 
-import { HttpGenericService } from '../../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import { I18nPort, LangCode } from '../../../../../core/i18n';
-import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 
 import {
@@ -56,16 +55,6 @@ function isTransientStatusError(error: unknown): boolean {
         ? error.problem.status
         : null;
   return status !== null && (status === 0 || status >= 500 || status === 408 || status === 429);
-}
-
-/**
- * Options of a report export request: the panel shows each failure in place, and the global toast
- * would repeat it.
- *
- * @returns the request options
- */
-function quiet(): { context: HttpContext } {
-  return { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
 }
 
 /**
@@ -111,7 +100,7 @@ export class ReportExportService {
           ? { organizationSummary: request.organizationSummary }
           : {}),
       },
-      quiet(),
+      { context: skipErrorToast() },
     );
   }
 
@@ -122,7 +111,7 @@ export class ReportExportService {
    * @returns the job
    */
   status(jobId: string): Observable<ReportExportJob> {
-    return this.http.get<ReportExportJob>(this.jobUrl(jobId), quiet());
+    return this.http.get<ReportExportJob>(this.jobUrl(jobId), { context: skipErrorToast() });
   }
 
   // Emits every state read and completes with the first terminal one
@@ -161,7 +150,7 @@ export class ReportExportService {
    * @returns the file content
    */
   download(jobId: string): Observable<Blob> {
-    return this.http.getBlob(`${this.jobUrl(jobId)}/download`, quiet());
+    return this.http.getBlob(`${this.jobUrl(jobId)}/download`, { context: skipErrorToast() });
   }
 
   /**

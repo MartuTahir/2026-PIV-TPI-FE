@@ -1,10 +1,9 @@
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import type { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 
 import {
   AdminCourseCreditQuery,
@@ -43,7 +42,7 @@ export class AdminAiCreditsService {
     return this.httpService.resource<AdminCourseBudgetSnapshot>(() => {
       const id = course();
       return id
-        ? { url: `/llm/courses/${encodeURIComponent(id)}/ai-budget`, context: quietContext() }
+        ? { url: `/llm/courses/${encodeURIComponent(id)}/ai-budget`, context: skipErrorToast() }
         : undefined;
     });
   }
@@ -55,7 +54,7 @@ export class AdminAiCreditsService {
       return id
         ? {
             url: courseCreditPoolPath(id),
-            context: quietContext(),
+            context: skipErrorToast(),
           }
         : undefined;
     });
@@ -64,7 +63,7 @@ export class AdminAiCreditsService {
   /** Fresh pool after a Market activation, to verify whether the server is allowing sales. */
   readPool(cohortId: string): Observable<AdminCourseCreditPool> {
     return this.httpService.get<AdminCourseCreditPool>(courseCreditPoolPath(cohortId), {
-      context: quietContext(),
+      context: skipErrorToast(),
     });
   }
 
@@ -77,7 +76,7 @@ export class AdminAiCreditsService {
   policyResource(enabled: () => boolean): HttpResourceRef<AdminCreditPolicy | undefined> {
     return this.httpService.resource<AdminCreditPolicy>(() =>
       enabled()
-        ? { url: `${AI_CONSUMPTION_API_BASE}/credit-policy`, context: quietContext() }
+        ? { url: `${AI_CONSUMPTION_API_BASE}/credit-policy`, context: skipErrorToast() }
         : undefined,
     );
   }
@@ -97,7 +96,7 @@ export class AdminAiCreditsService {
         current && {
           url: `/llm/courses/${encodeURIComponent(current.courseCohortId)}/ai-consumption/credits`,
           params: rangeParams(current),
-          context: quietContext(),
+          context: skipErrorToast(),
         }
       );
     });
@@ -106,13 +105,4 @@ export class AdminAiCreditsService {
 
 function courseCreditPoolPath(cohortId: string): string {
   return '/llm/courses/' + encodeURIComponent(cohortId) + '/ai-budget/credits';
-}
-
-/**
- * Context of every credit request: the screen shows the failure, so no global toast.
- *
- * @returns the context.
- */
-function quietContext(): HttpContext {
-  return new HttpContext().set(SKIP_ERROR_TOAST, true);
 }

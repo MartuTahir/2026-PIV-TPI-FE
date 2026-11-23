@@ -96,10 +96,6 @@ export interface TemplateSaveRequest {
   config: ReportConfig;
 }
 
-/** Shown when the user tries to save a template without a name. */
-// i18n-exempt: Spanish fallback; the dictionaries hold the translation
-export const TEMPLATE_NAME_REQUIRED_MESSAGE = 'Poné un nombre para la plantilla.';
-
 /**
  * Builds the template the backend saves. Its course is the one of the config,
  * so both always agree; the id stays null until the backend assigns it.

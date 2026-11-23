@@ -1,21 +1,18 @@
 import { DecimalUsd, formatUsd } from './decimal-usd';
-import { abbreviateUuid as abbreviate, isNotApplicableAmount } from './ai-consumption-users-format';
+import { abbreviateUuid as abbreviate } from './ai-consumption-users-format';
 
 /**
  * Shared presentation helpers of the AI consumption screens.
  *
  * The number-splitting rules of these screens live once here so every widget reads money, ids and
  * course labels the same way: the locale comes from `I18nPort.locale()` (the same source the
- * shared state uses), a UUID is always abbreviated with the same head length, and the professor
- * sentinel is honored by a single predicate. A widget that needs a different width still calls
- * `abbreviateUuid` directly; a widget that needs a verb ("No aplica") reads the i18n key.
+ * shared state uses) and a UUID is always abbreviated with the same head length. A widget that
+ * needs a different width still calls `abbreviateUuid` directly; a widget that needs a verb
+ * ("No aplica") reads the i18n key.
  */
 
 /** How many characters of a UUID the consumption screens show before abbreviating it. */
 export const CONSUMPTION_UUID_VISIBLE = 8;
-
-/** Whether a money value is the sentinel a professor brings ("no allocation"). */
-export const isProfessorSentinel = isNotApplicableAmount;
 
 /** Abbreviated id of a UUID, the same shape the table and the pools use. */
 export function abbreviateUuid(uuid: string, visible: number = CONSUMPTION_UUID_VISIBLE): string {

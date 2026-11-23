@@ -1,9 +1,8 @@
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { ReportExportFormat } from '../../07-admin-dashboard-shell/services/report-export.models';
 
@@ -56,7 +55,7 @@ export class CsatKpiReadService {
       }
       return {
         url: PLATFORM_CONSOLIDATED_KPIS_ENDPOINT,
-        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        context: skipErrorToast(),
       };
     });
   }
@@ -76,7 +75,7 @@ export class CsatKpiReadService {
       }
       return {
         url: courseKpisEndpoint(id.trim()),
-        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        context: skipErrorToast(),
       };
     });
   }
@@ -101,7 +100,7 @@ export class CsatKpiReadService {
           url: COURSE_KPIS_PAGE_ENDPOINT,
           method: 'POST',
           body: courseKpiPageBody(current),
-          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          context: skipErrorToast(),
         };
       },
       { parse: toCourseKpiPage },
@@ -122,7 +121,7 @@ export class CsatKpiReadService {
       courseId === null ? PLATFORM_KPIS_EXPORT_ENDPOINT : courseKpisExportEndpoint(courseId);
     return this.httpService.getBlob(endpoint, {
       params: { format },
-      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      context: skipErrorToast(),
     });
   }
 }

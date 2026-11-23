@@ -1,10 +1,9 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpContext, HttpParams } from '@angular/common/http';
+import { HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 
 import { API } from '../../../../../core/config/api.config';
-import { HttpGenericService } from '../../../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import { economyWindowBounds } from '../../../utils/date-range.util';
 import type {
   AccountingMetricsData,
@@ -37,7 +36,7 @@ export class HttpAdminAccountingSource implements AdminAccountingSource {
     return this.http
       .get<EconomySummaryFigures>(url, {
         params: new HttpParams({ fromObject: { ...economyWindowBounds(from, to) } }),
-        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        context: skipErrorToast(),
       })
       .pipe(
         // A failure (403, 503...) is not mapped to figures: it reaches the page, which shows its

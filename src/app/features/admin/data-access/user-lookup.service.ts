@@ -1,11 +1,10 @@
-import { HttpContext, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, Signal, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, catchError, map, mergeMap, of } from 'rxjs';
 
 import { API } from '../../../core/config/api.config';
-import { HttpGenericService } from '../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { PublicProfile } from '../../../core/models/auth.model';
 import { ApiError } from '../../../core/models/problem-details.model';
 
@@ -118,7 +117,7 @@ export class UserLookupService {
                 ? API.profileInCohort(id, this.cohortId)
                 : API.profile(encodeURIComponent(id)),
               {
-                context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+                context: skipErrorToast(),
               },
             )
             .pipe(

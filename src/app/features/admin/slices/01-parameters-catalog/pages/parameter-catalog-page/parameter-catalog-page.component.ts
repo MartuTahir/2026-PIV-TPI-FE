@@ -41,6 +41,7 @@ import {
 
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { valueOr } from '../../../../../../core/http';
+import { reloadAfterWrite } from '../../../../../../core/http/reload-after-write';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { resetOnOrganizationScopeChange } from '../../../../../../core/organization/organization-scope-reset';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
@@ -935,7 +936,7 @@ export class ParameterCatalogPageComponent {
               name: parameterDisplayName(param),
             }),
           );
-          this.catalogResource.reload();
+          reloadAfterWrite(this.catalogResource, this.injector);
         },
         error: (error: unknown) => {
           this.isDeleting.set(false);
@@ -993,7 +994,7 @@ export class ParameterCatalogPageComponent {
               name: parameterDisplayName(param),
             }),
           );
-          this.catalogResource.reload();
+          reloadAfterWrite(this.catalogResource, this.injector);
         },
         error: (error: unknown) => {
           this.isRestoring.set(false);
@@ -1034,7 +1035,7 @@ export class ParameterCatalogPageComponent {
               name: parameterDisplayName({ key: param.key, name }),
             }),
           );
-          this.catalogResource.reload();
+          reloadAfterWrite(this.catalogResource, this.injector);
         },
         error: (error: unknown) => {
           this.saving.set(false);

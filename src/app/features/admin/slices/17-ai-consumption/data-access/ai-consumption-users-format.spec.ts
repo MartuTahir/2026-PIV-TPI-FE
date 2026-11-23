@@ -1,24 +1,5 @@
-import {
-  NOT_APPLICABLE_AMOUNT,
-  abbreviateUuid,
-  isNotApplicableAmount,
-  userNamesOf,
-} from './ai-consumption-users-format';
+import { abbreviateUuid, userNamesOf } from './ai-consumption-users-format';
 import type { UserLookup } from '../../../data-access/user-lookup.service';
-
-describe('isNotApplicableAmount', () => {
-  it('recognizes the sentinel the service sends for a professor amount', () => {
-    // GIVEN / WHEN / THEN
-    expect(isNotApplicableAmount('0.0000')).toBe(true);
-  });
-
-  it('treats any other amount as a real value', () => {
-    // GIVEN / WHEN / THEN
-    expect(isNotApplicableAmount('0.0001')).toBe(false);
-    expect(isNotApplicableAmount('16.7500')).toBe(false);
-    expect(isNotApplicableAmount(NOT_APPLICABLE_AMOUNT)).toBe(true);
-  });
-});
 
 describe('abbreviateUuid', () => {
   const UUID = '09819779-7a70-424a-bb10-91a5e117498c';

@@ -20,14 +20,9 @@
         {{ 'admin.backoffice.parameters.history.loadedBy' | t }}
         <!-- Only a write of the platform has a tooltip (its job); a user's account id is never shown. -->
         @if (item.entry.author.tooltip; as job) {
-          <!-- TODO(ui-kit#63): drop the manual aria-describedby once GenericTooltip describes the focused element and closes with Esc -->
-          <generic-tooltip #authorTip [text]="job" position="top">
-            <strong
-              tabindex="0"
-              [attr.aria-describedby]="authorTip.visible() ? authorTip.tooltipId : null"
-            >
-              {{ item.entry.author.displayName }}
-            </strong>
+          <!-- The kit links the bubble to the focused name and closes it with Esc. -->
+          <generic-tooltip [text]="job" position="top">
+            <strong tabindex="0">{{ item.entry.author.displayName }}</strong>
           </generic-tooltip>
         } @else {
           <strong>{{ item.entry.author.displayName }}</strong>

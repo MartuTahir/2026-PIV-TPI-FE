@@ -1,10 +1,9 @@
-import { HttpContext, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, Signal, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, catchError, map, mergeMap, of, timeout } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { ApiError } from '../../../core/models/problem-details.model';
 import { ChallengePreview } from '../../challenges/types/challenge-preview';
 
@@ -71,7 +70,7 @@ export class ChallengeLookupService {
           id =>
             this.httpService
               .get<ChallengeTitleResponse>(challengePreviewEndpoint(id), {
-                context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+                context: skipErrorToast(),
               })
               .pipe(
                 timeout(5000),

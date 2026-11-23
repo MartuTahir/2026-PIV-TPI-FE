@@ -38,6 +38,7 @@ import {
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { defaultPeriodStartIsoDate, todayIsoDate } from '../../../../utils/date-range.util';
+import { sameIds } from '../../../../utils/same-ids.util';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
   REPORT_CONFIG_ERROR_MESSAGES,
@@ -71,14 +72,6 @@ const ACADEMIC_SORT_METRICS: Readonly<Record<string, ReportMetric | undefined>> 
   dropoutRate: 'DROPOUT_RATE',
   lateSubmissions: 'LATE_SUBMISSIONS',
 };
-
-/** Whether two lists of course ids are the same, in the same order (null for every course). */
-const sameIds = (left: readonly string[] | null, right: readonly string[] | null): boolean =>
-  left === right ||
-  (left !== null &&
-    right !== null &&
-    left.length === right.length &&
-    left.every((id, index) => id === right[index]));
 
 @Component({
   selector: 'app-academic-summary-page',

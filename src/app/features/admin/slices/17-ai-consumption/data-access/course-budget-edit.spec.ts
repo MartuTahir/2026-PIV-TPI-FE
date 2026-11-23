@@ -5,9 +5,7 @@ import type {
   AdminCourseCreditPool,
 } from './admin-course-budget.models';
 import {
-  courseBudgetAmountError,
   courseBudgetChanged,
-  courseBudgetDraftUsd,
   courseBudgetReadsMatch,
   normalizeCourseBudgetUsd,
 } from './course-budget-edit';
@@ -46,36 +44,8 @@ describe('course budget exact input', () => {
     null,
     10,
   ])('rejects invalid input %s', value => expect(normalizeCourseBudgetUsd(value)).toBeNull());
-  it('classifies invalid, ambiguous, over-limit and excess-decimal inputs for concise field errors', () => {
-    expect(courseBudgetAmountError('1,234.5')).toBe('amount');
-    expect(courseBudgetAmountError('1,234')).toBe('amountAmbiguous');
-    expect(courseBudgetAmountError('12.345')).toBe('amountAmbiguous');
-    // A four-digit integer cannot be a thousands group, so its three decimals are accepted.
-    expect(courseBudgetAmountError('1000,500')).toBeNull();
-    expect(courseBudgetAmountError('100000000')).toBe('amountLimit');
-    expect(courseBudgetAmountError('1.00001')).toBe('amountDecimals');
-    expect(courseBudgetAmountError('1,5')).toBeNull();
-    expect(courseBudgetAmountError('000000001')).toBeNull();
-  });
-  it('accepts three decimals after a dot where the dot is the decimal mark, not after a comma', () => {
+  it('accepts three decimals after a dot where the dot is the decimal mark', () => {
     expect(normalizeCourseBudgetUsd('12.345', true, true)).toBe('12.3450');
-    expect(courseBudgetAmountError('12.345', true)).toBeNull();
-    expect(courseBudgetAmountError('1,234', true)).toBe('amountAmbiguous');
-    expect(courseBudgetAmountError('12.345')).toBe('amountAmbiguous');
-  });
-  it.each([
-    ['0.0000', ',', ''],
-    ['1.0000', ',', '1,00'],
-    ['1.5000', ',', '1,50'],
-    ['1.5000', '.', '1.50'],
-    ['10.2500', ',', '10,25'],
-    // Three decimals would look like a thousands separator, so it keeps four.
-    ['1.2340', ',', '1,2340'],
-    ['0.0001', ',', '0,0001'],
-    ['99999999.9999', ',', '99999999,9999'],
-  ] as const)('starts the editor from %s as "%s"-separated %s', (total, separator, shown) => {
-    expect(courseBudgetDraftUsd(total, separator)).toBe(shown);
-    if (shown) expect(normalizeCourseBudgetUsd(shown)).toBe(total);
   });
   it('detects an observable revision change even if the same total was restored', () => {
     expect(

@@ -6,6 +6,7 @@ import {
   CONSUMPTION_ERROR_KEYS,
   ConsumptionProblem,
   consumptionErrorKey,
+  deniedRead,
   describeConsumptionError,
   toConsumptionProblem,
 } from './consumption-error';
@@ -94,6 +95,22 @@ describe('consumption-error', () => {
 
     it('reports status 0 for a value that is not an HTTP failure', () => {
       expect(toConsumptionProblem(new Error('boom')).status).toBe(0);
+    });
+  });
+
+  describe('deniedRead', () => {
+    it('deniedRead_sessionOrPermissionFailure_isTrue', () => {
+      // GIVEN / WHEN / THEN
+      expect(deniedRead(new HttpErrorResponse({ status: 401 }))).toBe(true);
+      expect(deniedRead(new HttpErrorResponse({ status: 403 }))).toBe(true);
+    });
+
+    it('deniedRead_noFailureOrAnotherStatus_isFalse', () => {
+      // GIVEN / WHEN / THEN
+      expect(deniedRead(null)).toBe(false);
+      expect(deniedRead(undefined)).toBe(false);
+      expect(deniedRead(new HttpErrorResponse({ status: 500 }))).toBe(false);
+      expect(deniedRead(new HttpErrorResponse({ status: 0 }))).toBe(false);
     });
   });
 

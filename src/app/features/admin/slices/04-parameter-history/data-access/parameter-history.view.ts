@@ -19,9 +19,6 @@ export const DEFAULT_HISTORY_AUTHOR_LABELS: HistoryAuthorLabels = {
   unknown: 'Usuario sin nombre',
 };
 
-/** Shown for an author the users directory could not name: its account id tells a person nothing. */
-export const UNKNOWN_AUTHOR_LABEL = DEFAULT_HISTORY_AUTHOR_LABELS.unknown;
-
 /** True for a write made by the platform itself: no author, or a `SYSTEM` actor. */
 export function isSystemAuthor(changedBy: string | null | undefined): boolean {
   return !changedBy || isSystemActor(changedBy);

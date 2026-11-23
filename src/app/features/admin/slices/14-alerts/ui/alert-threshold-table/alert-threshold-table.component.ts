@@ -31,8 +31,9 @@ import {
 } from '../../../../../../core/utils/persisted-view-mode.util';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
 import { indicatorName, valueWithUnit } from '../../data-access/alert-labels';
-import { AlertThreshold, DEFAULT_PAGE_SIZE_OPTIONS } from '../../data-access/alerts.models';
+import { AlertThreshold } from '../../data-access/alerts.models';
 
 /** i18n prefix of the table texts. */
 const KEYS = 'admin.alerts.thresholdTable';
@@ -63,7 +64,7 @@ export class AlertThresholdTableComponent {
   private readonly i18n = inject(I18nPort);
 
   /** Standard page size choices for the built-in pager. */
-  readonly pageSizeOptions = [...DEFAULT_PAGE_SIZE_OPTIONS];
+  readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   /** Configured alert thresholds list. */
   readonly thresholds = input<AlertThreshold[]>([]);

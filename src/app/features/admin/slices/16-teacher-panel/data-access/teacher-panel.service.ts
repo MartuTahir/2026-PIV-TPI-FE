@@ -1,12 +1,12 @@
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
 import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 
 import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detail.models';
+import { courseCohortEndpoint } from '../../../data-access/course-lookup.service';
 import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ingestion-event.model';
 import {
   MANUAL_ALERTS_ENDPOINT,
@@ -21,11 +21,6 @@ import {
   TeacherPanel,
   teacherPanelEndpoint,
 } from './teacher-panel.models';
-
-/** One cohort of T02; the id is encoded, so one typed by hand cannot change the path. */
-export function courseCohortEndpoint(courseId: string): string {
-  return `/course/course-cohorts/${encodeURIComponent(courseId)}`;
-}
 
 /**
  * Data access of the teacher panel (HU12). The backend scopes the answer to the caller: an ADMIN
@@ -55,7 +50,7 @@ export class TeacherPanelService {
     return this.httpService.resource<CourseCohortDetail>(() => {
       const id = courseId()?.trim();
       return id && this.permissions.can('readCohortById')
-        ? { url: courseCohortEndpoint(id), context: new HttpContext().set(SKIP_ERROR_TOAST, true) }
+        ? { url: courseCohortEndpoint(id), context: skipErrorToast() }
         : undefined;
     });
   }
@@ -75,7 +70,7 @@ export class TeacherPanelService {
       enabled()
         ? {
             url: SOURCES_FRESHNESS_ENDPOINT,
-            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+            context: skipErrorToast(),
           }
         : undefined,
     );

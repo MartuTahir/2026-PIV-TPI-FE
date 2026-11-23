@@ -13368,10 +13368,6 @@
       "T10": "Roadmap",
       "T12": "Backoffice"
     },
-    "placeholder": {
-      "title": "Section under construction",
-      "description": "This section is under construction. The team will complete it soon."
-    },
     "userDelete": {
       "title": "Delete user",
       "codeTitle": "Confirm with your code",
@@ -15404,10 +15400,7 @@
           "warningTitle": "Quality warnings"
         },
         "amount": {
-          "unknown": "No data",
-          "unknownHint": "Not enough information; it does not mean zero.",
-          "exact": "Exact: {{ value }} credits · {{ usd }}",
-          "usd": "Equivalent: {{ usd }}"
+          "unknown": "No data"
         },
         "tokens": {
           "title": "Tokens",
