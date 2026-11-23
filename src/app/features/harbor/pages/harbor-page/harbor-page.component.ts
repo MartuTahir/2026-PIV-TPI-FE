@@ -18,8 +18,10 @@ import { GenericButton, GenericCallout, GenericText, GenericTitle } from '@2026-
 import { AuthService } from '../../../../core/auth/auth.service';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { stripOrganizationRoutePrefix } from '../../../../core/organization/organization-route.util';
 import { StageMusicService } from '../../../../core/services/stage-music.service';
 import { WorldAudioPreferences } from '../../../../core/services/world-audio-preferences.service';
+import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { CourseBalance } from '../../../accounting/data-access/accounting.models';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
@@ -61,13 +63,7 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
   template: `
     <section class="harbor" [attr.aria-label]="'courses.harbor.title' | t">
       <header class="harbor-head">
-        <app-back-link
-          class="harbor-back-btn"
-          [to]="cohortId() ? ['/courses', cohortId()] : ['/courses']"
-          [label]="
-            (cohortId() ? 'courses.harbor.backToCourse' : 'courses.harbor.backToCourses') | t
-          "
-        />
+        <app-back-link class="harbor-back-btn" [to]="backTarget()" [label]="backLabel()" />
         <div class="harbor-title-group">
           <generic-title [level]="1">{{ 'courses.harbor.title' | t }}</generic-title>
           <generic-text [muted]="true">
@@ -361,6 +357,29 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
   private readonly accounting = inject(AccountingService);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nPort);
+
+  /** Capture the entry once: toggling the avatar editor must not replace the way back. */
+  private readonly entryNavigation = this.router.currentNavigation()
+    ? this.router.currentNavigation()?.previousNavigation
+    : this.router.lastSuccessfulNavigation();
+  /** URL parameters survive a reload, but must pass the shared same-origin redirect check. */
+  private readonly explicitReturnUrl = safeReturnUrl(
+    this.route.snapshot.queryParamMap.get('returnUrl'),
+  );
+  private readonly entryUrl = this.explicitReturnUrl
+    ? this.router.parseUrl(this.explicitReturnUrl)
+    : this.entryNavigation?.finalUrl;
+  /** A harbor URL is not an exit: refuse self-links before choosing the legacy course fallback. */
+  private readonly originUrl =
+    this.entryUrl &&
+    !/^\/harbor(?:\/|$)/.test(stripOrganizationRoutePrefix(this.entryUrl.toString()))
+      ? this.entryUrl
+      : null;
+
+  readonly backTarget = computed(
+    () => this.originUrl ?? (this.cohortId() ? ['/courses', this.cohortId()] : ['/courses']),
+  );
+  readonly backLabel = computed(() => this.i18n.t('common.actions.back'));
 
   private readonly skyCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>('skyCanvas');
   private readonly sceneCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>('sceneCanvas');
