@@ -41,7 +41,7 @@ import {
   readPersistedViewMode,
 } from '../../../../core/utils/persisted-view-mode.util';
 import { pollEvery } from '../../../../core/utils/poll-every';
-import { MANAGE_LIST_POLL_MS } from '../../data-access/market-list-live-refresh';
+import { MANAGE_LIST_POLL_MS, retainedResource } from '../../data-access/market-list-live-refresh';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
@@ -52,7 +52,7 @@ import {
   ManageCatalogStatus,
   mapOffer,
 } from '../../data-access/catalog-manage.service';
-import { clampToLastPage, debouncedTerm, lastLoaded } from '../../data-access/catalog-paging';
+import { clampToLastPage, debouncedTerm } from '../../data-access/catalog-paging';
 import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 import { togglePayload } from '../../data-access/catalog-manage-update';
 import { MAX_AI_CREDITS_PACKAGES, aiCreditsPackagesOf } from '../../data-access/ai-credits-reserve';
@@ -490,8 +490,22 @@ export class CatalogManagePageComponent {
     size: () => this.pageSize(),
   });
 
-  /** The last page that arrived, kept while the next one loads so the list does not flicker. */
-  private readonly loaded = lastLoaded(this.catalog, this.courseId);
+  /** Parameters of the page asked for: a failure of a new page or filter is shown, a poll's is not. */
+  private readonly catalogRequest = computed(
+    () =>
+      `${this.selectedCategory()}|${this.statusFilter()}|${this.appliedSearch()}|${this.sort()}|${this.requestedPage()}|${this.pageSize()}`,
+  );
+
+  /**
+   * The last page that arrived, kept while the next one loads and when a background read fails,
+   * so the list neither flickers nor gives way to the error state.
+   */
+  private readonly catalogState = retainedResource(
+    this.catalog,
+    this.courseId,
+    this.catalogRequest,
+  );
+  private readonly loaded = this.catalogState.value;
 
   /** Offers of the page shown, empty while nothing arrived or the request failed. */
   readonly offers = computed(() => (this.loaded()?.content ?? []).map(mapOffer));
@@ -509,7 +523,7 @@ export class CatalogManagePageComponent {
   protected readonly catalogEmpty = computed(() => this.total() === 0 && !this.hasFilters());
 
   readonly errorMessage = computed(() => {
-    const error = this.catalog.error();
+    const error = this.catalogState.initialError();
     if (!error || isMarketForbidden(error)) return undefined;
     this.i18n.lang();
     return marketErrorMessage(
@@ -536,6 +550,7 @@ export class CatalogManagePageComponent {
     effect(() => {
       const loading = this.catalog.isLoading();
       untracked(() => {
+        this.catalogLoadCounted = loading;
         if (loading) {
           this.catalogLoadsStarted++;
         } else if (
@@ -610,21 +625,31 @@ export class CatalogManagePageComponent {
     () => 1,
   );
 
-  protected readonly publishedTotal = computed(() =>
-    this.publishedResource.hasValue() ? this.publishedResource.value().page.totalElements : null,
+  /**
+   * The overview reads keep their last answer through a failed background read and through the
+   * new sales window at midnight, so the strip never flashes empty.
+   */
+  private readonly publishedState = retainedResource(this.publishedResource, this.courseId);
+  private readonly pausedState = retainedResource(this.pausedResource, this.courseId);
+  private readonly weekSalesState = retainedResource(this.weekSales, this.courseId);
+  private readonly openGoalState = retainedResource(this.openGoals, this.courseId);
+
+  protected readonly publishedTotal = computed(
+    () => this.publishedState.value()?.page.totalElements ?? null,
   );
-  protected readonly pausedTotal = computed(() =>
-    this.pausedResource.hasValue() ? this.pausedResource.value().page.totalElements : null,
+  protected readonly pausedTotal = computed(
+    () => this.pausedState.value()?.page.totalElements ?? null,
   );
-  protected readonly weeklyOrders = computed(() =>
-    this.weekSales.hasValue() ? this.weekSales.value().confirmedOrders : null,
+  protected readonly weeklyOrders = computed(
+    () => this.weekSalesState.value()?.confirmedOrders ?? null,
   );
-  protected readonly weeklyCoins = computed(() =>
-    this.weekSales.hasValue() ? this.weekSales.value().totalCoinsSpent : null,
+  protected readonly weeklyCoins = computed(
+    () => this.weekSalesState.value()?.totalCoinsSpent ?? null,
   );
   protected readonly overviewGoal = computed((): MarketOverviewGoal | null | undefined => {
-    if (!this.openGoals.hasValue()) return undefined;
-    const goal = this.openGoals.value().content[0];
+    const page = this.openGoalState.value();
+    if (!page) return undefined;
+    const goal = page.content[0];
     return goal
       ? {
           percent: goal.progressPercent,
@@ -650,8 +675,13 @@ export class CatalogManagePageComponent {
       status: () => value,
     }),
   );
-  /** Kept while the counts of another type load, so the options do not flash to zero. */
-  private readonly statusCounts = this.statusTotals.map(total => lastLoaded(total, this.courseId));
+  /** Kept while the counts of another type load or a background read fails, so the options do not flash to zero. */
+  private readonly statusCounts = this.statusTotals.map(total =>
+    retainedResource(total, this.courseId, () => this.selectedCategory()),
+  );
+  private readonly typeCounts = this.typeTotals.map(total =>
+    retainedResource(total, this.courseId),
+  );
 
   /**
    * Type filter, each option with how many offers of that type the catalog holds. AI credits only
@@ -660,8 +690,7 @@ export class CatalogManagePageComponent {
   readonly typeOptions = computed((): GenericFilterChipOption[] => {
     this.i18n.lang();
     return CATEGORY_IDS.flatMap((value, index) => {
-      const total = this.typeTotals[index];
-      const count = total.hasValue() ? total.value().page.totalElements : 0;
+      const count = this.typeCounts[index].value()?.page.totalElements ?? 0;
       const sellsOnDemand = value === 'AI_CREDITS' || value === 'ROBOT_SKIN';
       if (sellsOnDemand && count === 0 && this.selectedCategory() !== value) return [];
       return [{ value, label: this.i18n.t(`marketplace.professor.store.type.${value}`), count }];
@@ -740,7 +769,7 @@ export class CatalogManagePageComponent {
     return STATUS_VALUES.map((value, index) => ({
       value,
       label: this.i18n.t(`marketplace.manage.status.${value}`),
-      count: this.statusCounts[index]()?.page.totalElements ?? 0,
+      count: this.statusCounts[index].value()?.page.totalElements ?? 0,
     }));
   });
 
@@ -782,6 +811,9 @@ export class CatalogManagePageComponent {
 
   /** Loads of the catalog that have started. */
   private catalogLoadsStarted = 0;
+
+  /** Whether the catalog was loading the last time the counter looked. */
+  private catalogLoadCounted = false;
 
   /** `catalogLoadsStarted` when the last write succeeded: only a later load proves it. */
   private catalogLoadsAtWrite = 0;
@@ -863,7 +895,10 @@ export class CatalogManagePageComponent {
 
   /** Keeps an offer busy until a catalog read that started after its write has landed. */
   private awaitReload(offerId: number): void {
-    this.catalogLoadsAtWrite = this.catalogLoadsStarted;
+    // A read the counter has not seen yet (started since the last change detection) began before
+    // this write too.
+    const unseen = untracked(this.catalog.isLoading) && !this.catalogLoadCounted;
+    this.catalogLoadsAtWrite = this.catalogLoadsStarted + (unseen ? 1 : 0);
     this.awaitingReload.update(current => new Set(current).add(offerId));
   }
 

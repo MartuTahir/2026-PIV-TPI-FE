@@ -774,21 +774,64 @@ describe('CatalogManagePageComponent', () => {
       http.match(isCatalogRead).forEach(answer);
     });
 
+    it('keeps an offer busy when the poll starts a read just before the pause answers', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      await renderOffers();
+      menuEntry(cardOf('Escudo Arcano'), 'Pausar')?.click();
+      fixture.detectChanges();
+      buttonNamed('Pausar oferta')?.click();
+      fixture.detectChanges();
+      const pause = http.expectOne(`${CATALOG_URL}/101`);
+
+      // The tick starts its reads and the answer of the pause comes before the next change detection.
+      vi.advanceTimersByTime(MANAGE_LIST_POLL_MS);
+      pause.flush({ ...managementOffers[0], active: false });
+      fixture.detectChanges();
+
+      http.match(isCatalogRead).forEach(answer);
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+      expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBe('true');
+
+      served = [{ ...managementOffers[0], active: false }, ...managementOffers.slice(1)];
+      await settle();
+      expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBeNull();
+    });
+
+    it('keeps the last page, the filter counts and the overview when a background read fails', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      await renderOffers();
+      const typesBefore = filterLabels('Tipo');
+
+      await nextPoll();
+      http
+        .match(isCatalogRead)
+        .forEach(read => read.flush('down', { status: 502, statusText: 'Bad Gateway' }));
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+
+      expect(text()).not.toContain('No pudimos cargar el catálogo');
+      expect(offerCards().length).toBe(3);
+      expect(filterLabels('Estado')[1]).toBe('Activas (1)');
+      expect(filterLabels('Tipo')).toEqual(typesBefore);
+    });
+
     it('asks for a new sales window when the day changes, not when the clock ticks', async () => {
+      // At midday a minute later is the same day, whenever the test runs.
+      const midday = new Date();
+      midday.setHours(12, 0, 0, 0);
+      vi.useFakeTimers({ toFake: ['Date'], now: midday });
       await renderOffers();
       const page = fixture.componentInstance;
 
       page.now.set(new Date(page.now().getTime() + 60_000));
       fixture.detectChanges();
       await new Promise(resolve => setTimeout(resolve));
-      const sameDay = http.match(isSales).length;
+      expect(http.match(isSales).length).toBe(0);
 
       page.now.set(new Date(page.now().getTime() + 3 * 24 * 60 * 60 * 1000));
       fixture.detectChanges();
       await new Promise(resolve => setTimeout(resolve));
-
-      // A minute later may still be tomorrow when the test runs at 23:59: only the later jump is certain.
-      expect(sameDay).toBeLessThanOrEqual(1);
       expect(http.match(isSales).length).toBe(1);
     });
   });

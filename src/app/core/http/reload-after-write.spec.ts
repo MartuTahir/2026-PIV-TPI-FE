@@ -46,6 +46,41 @@ describe('reloadAfterWrite', () => {
     expect(resource.reload).toHaveBeenCalledTimes(2);
   });
 
+  it('severalWritesDuringOneLoadShareASingleFollowUpRead', () => {
+    const resource = fakeResource(true);
+    const injector = TestBed.inject(Injector);
+
+    reloadAfterWrite(resource, injector);
+    reloadAfterWrite(resource, injector);
+    reloadAfterWrite(resource, injector);
+    TestBed.tick();
+
+    resource.isLoading.set(false);
+    TestBed.tick();
+    resource.isLoading.set(false);
+    TestBed.tick();
+
+    // Three refused attempts, one read once the old load ended, and none after it.
+    expect(resource.reload).toHaveBeenCalledTimes(4);
+    expect(resource.isLoading()).toBe(false);
+  });
+
+  it('aWriteAfterTheFollowUpReadStartedWaitsForItsOwn', () => {
+    const resource = fakeResource(true);
+    const injector = TestBed.inject(Injector);
+
+    reloadAfterWrite(resource, injector);
+    resource.isLoading.set(false);
+    TestBed.tick();
+    expect(resource.isLoading()).toBe(true);
+
+    reloadAfterWrite(resource, injector);
+    resource.isLoading.set(false);
+    TestBed.tick();
+
+    expect(resource.isLoading()).toBe(true);
+  });
+
   it('anIdleResourceIsNotWaitedFor', () => {
     const resource = { isLoading: signal(false), reload: vi.fn(() => false) };
 

@@ -6,21 +6,26 @@ export interface ReloadableResource {
   reload(): boolean;
 }
 
+/** Resources already waiting for their load to end: a second write must not queue a second read. */
+const waiting = new WeakSet<ReloadableResource>();
+
 /**
  * Reads a resource again after a write. Angular's `reload()` does nothing while the resource is
  * loading (it returns `false`), and that load may have left before the write: it would land the old
  * value and nothing would correct it until the next poll. In that case the read is asked again as
- * soon as the current load ends.
+ * soon as the current load ends. Writes that land during one load share that single read.
  *
  * @param resource what to read again
  * @param injector the component's, so a pending read ends with it
  */
 export function reloadAfterWrite(resource: ReloadableResource, injector: Injector): void {
-  if (resource.reload() || !untracked(resource.isLoading)) return;
+  if (resource.reload() || !untracked(resource.isLoading) || waiting.has(resource)) return;
+  waiting.add(resource);
   const watcher = effect(
     () => {
       if (resource.isLoading()) return;
       watcher.destroy();
+      waiting.delete(resource);
       untracked(() => resource.reload());
     },
     { injector },
