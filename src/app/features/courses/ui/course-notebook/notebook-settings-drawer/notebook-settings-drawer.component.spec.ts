@@ -494,7 +494,14 @@ describe('NotebookSettingsDrawerComponent', () => {
   });
 
   it('starts on "Predeterminado" without a choice, with nothing to save', () => {
-    render({ ...usable, keySource: 'student', studentModels: [groq], chosenModelId: null });
+    // No profile: with one, the open drawer already holds a profile draft and "Guardar" is on.
+    render({
+      ...usable,
+      keySource: 'student',
+      studentModels: [groq],
+      chosenModelId: null,
+      profile: undefined,
+    });
     click('Key y modelo');
     expect(modelSelect()?.value()).toBe('');
     expect(buttonNamed('Guardar')?.disabled).toBe(true);

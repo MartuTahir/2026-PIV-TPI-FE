@@ -871,7 +871,7 @@ describe('CohortAiCreditsPageComponent', () => {
       await load();
       const link = (fixture.nativeElement as HTMLElement).querySelector('[data-create-pool]');
       expect(link?.getAttribute('href')).toBe(
-        '/courses/' + summary.course_cohort_id + '/market/publish',
+        '/courses/' + summary.course_cohort_id + '/market/publish?type=AI_CREDITS',
       );
       expect(text()).toContain('Paquete de 5.000 créditos');
       expect(text()).toContain('Ampliar cupo');
