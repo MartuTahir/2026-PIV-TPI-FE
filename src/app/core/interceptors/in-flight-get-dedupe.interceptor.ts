@@ -2,6 +2,8 @@ import { HttpEvent, HttpInterceptorFn, HttpRequest } from '@angular/common/http'
 import { Injectable, inject } from '@angular/core';
 import { Observable, finalize, share } from 'rxjs';
 
+import { READ_ONLY_REQUEST } from '../http/http-context-tokens';
+
 /**
  * Requests on their way, by what makes two of them the same: method, URL with its query and every
  * header. Only a GET of a plain JSON read is shared.
@@ -12,6 +14,8 @@ export class InFlightReads {
 }
 
 function isWrite(request: HttpRequest<unknown>): boolean {
+  // A POST marked as read-only (its ids travel in the body) changes nothing.
+  if (request.context.get(READ_ONLY_REQUEST)) return false;
   return !['GET', 'HEAD', 'OPTIONS'].includes(request.method);
 }
 
@@ -41,6 +45,10 @@ function keyOf(request: HttpRequest<unknown>): string {
  * still get their answer. Which reads a write touches is not known here (a top-up changes the
  * course pool, the students and the summary), so it drops them all; the cost is at most one more
  * request for a read that overlapped a write.
+ *
+ * The exception is a POST marked with `READ_ONLY_REQUEST`: it only reads (its ids travel in the
+ * body), so it does not stop the shared reads. It is not shared itself either: it goes through
+ * as it is, once per call.
  *
  * It sits closest to the network, after the interceptors that add headers, convert the keys of
  * the answer and report errors, so each caller still gets its own copy of the answer and its own

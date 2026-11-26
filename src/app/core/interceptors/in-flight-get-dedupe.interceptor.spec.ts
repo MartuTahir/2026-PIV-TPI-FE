@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { readOnlyRequest } from '../http/http-context-tokens';
 import { inFlightGetDedupeInterceptor } from './in-flight-get-dedupe.interceptor';
 
 describe('inFlightGetDedupeInterceptor', () => {
@@ -141,5 +142,31 @@ describe('inFlightGetDedupeInterceptor', () => {
     http.post('/api/orders', {}).subscribe();
 
     expect(controller.match('/api/orders')).toHaveLength(2);
+  });
+
+  it('a read-only POST between two equal reads does not stop them from sharing one request', () => {
+    http.get('/api/pool').subscribe();
+    http.post('/api/grades/summary', { ids: [1] }, { context: readOnlyRequest() }).subscribe();
+    http.get('/api/pool').subscribe();
+
+    expect(controller.match(request => request.method === 'GET')).toHaveLength(1);
+    controller.expectOne(request => request.method === 'POST').flush({});
+  });
+
+  it('a plain POST between two equal reads stops them from sharing one request', () => {
+    http.get('/api/pool').subscribe();
+    http.post('/api/orders', {}).subscribe();
+    http.get('/api/pool').subscribe();
+
+    expect(controller.match(request => request.method === 'GET')).toHaveLength(2);
+    controller.expectOne(request => request.method === 'POST').flush({});
+  });
+
+  it('sends a read-only POST once per call, never shared', () => {
+    const context = readOnlyRequest();
+    http.post('/api/grades/summary', { ids: [1] }, { context }).subscribe();
+    http.post('/api/grades/summary', { ids: [1] }, { context }).subscribe();
+
+    expect(controller.match('/api/grades/summary')).toHaveLength(2);
   });
 });

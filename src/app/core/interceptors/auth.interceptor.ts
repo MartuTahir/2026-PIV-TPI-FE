@@ -36,7 +36,7 @@ import {
   organizationPathPrefix,
 } from '../organization/organization-route.util';
 import { organizationSlugFromUrl } from '../organization/organization-slug.util';
-import { SKIP_ERROR_TOAST, skipErrorToast } from '../http/http-context-tokens';
+import { READ_ONLY_REQUEST, SKIP_ERROR_TOAST, skipErrorToast } from '../http/http-context-tokens';
 import { SILENT_AUTH_CHECK } from './auth-context.tokens';
 
 export { SILENT_AUTH_CHECK } from './auth-context.tokens';
@@ -201,8 +201,13 @@ function isUnreachable(error: HttpErrorResponse): boolean {
 /**
  * Methods a 503 may resend on its own. A write (POST, PATCH, DELETE, PUT) may already have been
  * applied behind a Gateway timeout, so resending it could repeat it: its caller decides instead.
+ * A POST marked with `READ_ONLY_REQUEST` only reads, so it is resent like a GET (see `isRetryable`).
  */
 const RETRYABLE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+function isRetryable(request: HttpRequest<unknown>): boolean {
+  return RETRYABLE_METHODS.has(request.method) || request.context.get(READ_ONLY_REQUEST);
+}
 
 /**
  * Marks the requests of the session check made at app boot (AuthService.restoreSession). A 401
@@ -472,7 +477,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         if (
           currentReq.context.get(SKIP_SERVICE_UNAVAILABLE_RETRY) ||
           currentReq.context.get(RETRIED_503) ||
-          !RETRYABLE_METHODS.has(currentReq.method)
+          !isRetryable(currentReq)
         ) {
           if (!currentReq.context.get(SKIP_ERROR_TOAST)) {
             toast.error(apiError.message);

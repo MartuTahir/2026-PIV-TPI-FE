@@ -3,7 +3,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 
 import { Observable, catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, readOnlyRequest } from '../../../core/http';
 import { skipErrorToast } from '../../../core/interceptors/auth.interceptor';
 import { httpStatusOf } from '../../../core/models/problem-details.model';
 import { CohortGradesService } from './cohort-grades.service';
@@ -40,6 +40,9 @@ interface SummaryScopeBody {
   challengeIds: string[];
   mandatoryChallengeIds?: string[];
 }
+
+/** Statuses that mean the POST form is not served here, so the GET form is asked instead. */
+const POST_FORM_UNSUPPORTED_STATUSES: ReadonlySet<number> = new Set([404, 405, 501]);
 
 /**
  * Reads the grades summary of a cohort from Motor's aggregate (`grades/summary`): Motor adds up the
@@ -130,8 +133,10 @@ export class CohortGradesSummaryService {
    * dozen challenges built a URL the Gateway rejects with 414. `enrolled_count` stays in the URL,
    * where Motor reads it in both forms.
    *
-   * A Motor older than the POST form (before 3.1.0) answers 405: then the GET form is asked, which
-   * still serves a course small enough for the URL. Drop the fallback once every Motor has the form.
+   * A Motor older than the POST form (before 3.1.0) answers 405, and a Gateway or an older
+   * deployment may refuse the unknown POST with 404 or 501: then the GET form is asked, which
+   * still serves a course small enough for the URL. Any other error is reported as it is. Drop the
+   * fallback once every Motor has the form.
    */
   private readEngineSummary(
     cohortId: string,
@@ -147,11 +152,11 @@ export class CohortGradesSummaryService {
     return this.http
       .post<EngineGradesSummaryDto, SummaryScopeBody>(summaryEndpoint(cohortId), body, {
         params: { enrolled_count: enrolled },
-        context: skipErrorToast(),
+        context: readOnlyRequest(skipErrorToast()),
       })
       .pipe(
         catchError((error: unknown) =>
-          httpStatusOf(error) === 405
+          POST_FORM_UNSUPPORTED_STATUSES.has(httpStatusOf(error) ?? 0)
             ? this.http.get<EngineGradesSummaryDto>(summaryEndpoint(cohortId), {
                 params: {
                   challenge_ids: scope.challengeIds.join(','),

@@ -260,7 +260,9 @@ describe('CohortDashboardPageComponent · grades and practical blocks', () => {
 
     fixture.detectChanges();
     await new Promise(resolve => setTimeout(resolve));
-    const [request] = http.match(req => req.url === summaryUrl('cohort-a'));
+    const request = http.expectOne(
+      req => req.url === summaryUrl('cohort-a') && req.method === 'POST',
+    );
 
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({
