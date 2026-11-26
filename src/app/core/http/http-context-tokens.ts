@@ -16,6 +16,21 @@ export function skipErrorToast(context = new HttpContext()): HttpContext {
   return context.set(SKIP_ERROR_TOAST, true);
 }
 
+/**
+ * Marks a POST that only reads, such as Motor's read-only forms that carry a long scope in the
+ * body instead of the URL. The interceptors treat it as a read: it does not stop the sharing of
+ * the reads on their way, and a 503 may resend it on its own.
+ */
+export const READ_ONLY_REQUEST = new HttpContextToken<boolean>(() => false);
+
+/**
+ * Context for a POST that only reads. Pass it as `{ context: readOnlyRequest() }`, or wrap another
+ * context, as in `readOnlyRequest(skipErrorToast())`.
+ */
+export function readOnlyRequest(context = new HttpContext()): HttpContext {
+  return context.set(READ_ONLY_REQUEST, true);
+}
+
 /** A new context with the same values, so a change to it never reaches the one it came from. */
 function copyOf(context: HttpContext): HttpContext {
   const copy = new HttpContext();

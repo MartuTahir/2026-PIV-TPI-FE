@@ -255,6 +255,26 @@ describe('CohortDashboardPageComponent · grades and practical blocks', () => {
     http.expectNone(practicalUrl('cohort-a'));
   });
 
+  it('gradesBlock_sendsTheChallengesInTheBodySoTheUrlStaysShort', async () => {
+    capabilities.set(new Set([GRADES]));
+
+    fixture.detectChanges();
+    await new Promise(resolve => setTimeout(resolve));
+    const request = http.expectOne(
+      req => req.url === summaryUrl('cohort-a') && req.method === 'POST',
+    );
+
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      challenge_ids: ['c1'],
+      mandatory_challenge_ids: ['c1'],
+    });
+    expect(request.request.urlWithParams).toBe(`${summaryUrl('cohort-a')}?enrolled_count=2`);
+    request.flush(wireSummary('cohort-a'));
+    await settle();
+    expect(summaryLine(grades())).toBe('Aprobados: 1 de 2 · A corregir: 0');
+  });
+
   it('gradesBlock_offersTheHeatmapWithALinkToTheGradebook', async () => {
     capabilities.set(new Set([GRADES]));
 

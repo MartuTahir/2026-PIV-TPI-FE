@@ -356,7 +356,7 @@ type PreviewErrorMap = Readonly<Record<number, boolean>>;
 const ALL_TYPES = 'ALL';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOTAL_MISMATCH_KEY = 'content.points.total_mismatch';
-/** The reasons the backend gives for a refused draw rule (`errors.byCode.content.draw_rule.<reason>`). */
+/** The reasons the backend gives for a refused draw rule (`theoryBank.drawRule.<reason>`). */
 const DRAW_RULE_REASONS: readonly string[] = [
   'not_enough_questions',
   'points_mismatch',
@@ -3724,13 +3724,13 @@ export class ComposeQuizPageComponent {
 
   /**
    * The draw rule the backend refused. Its message is `<field>: content.draw_rule.<reason>`: the
-   * reason has its own text (`errors.byCode.content.draw_rule.<reason>`), so the teacher sees what to
+   * reason has its own text (`theoryBank.drawRule.<reason>`), so the teacher sees what to
    * change. Any other reason keeps the generic text of the code.
    */
   private drawRuleMessage(error: unknown): string | null {
     const reason = this.drawRuleReason(error);
     if (!reason) return null;
-    const key = `errors.byCode.content.draw_rule.${reason}`;
+    const key = `theoryBank.drawRule.${reason}`;
     return this.i18n.has(key) ? this.i18n.t(key) : null;
   }
 

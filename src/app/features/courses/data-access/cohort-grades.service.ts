@@ -15,7 +15,7 @@ import {
   throwError,
 } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, readOnlyRequest } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { ApiResponse } from '../../../core/models';
 import { httpStatusOf } from '../../../core/models/problem-details.model';
@@ -567,7 +567,7 @@ export class CohortGradesService {
     return this.http.post<CourseGradeMatrix>(endpoint, this.scopeBody(columns, studentIds), {
       // The first page keeps Motor's defaults, so the request is the same as before paging.
       ...(page > 0 ? { params: { page } } : {}),
-      context: this.quiet(),
+      context: readOnlyRequest(this.quiet()),
     });
   }
 

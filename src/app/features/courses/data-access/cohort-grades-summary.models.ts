@@ -3,7 +3,7 @@ import { CourseGradeRule, GradebookColumn, GradebookRow } from './cohort-grades.
 /**
  * Grades summary of a course cohort (course dashboard, "Resumen" tab).
  *
- * This is the camelCase shape of Motor's `GET /courses/{courseId}/grades/summary`: Motor adds up
+ * This is the camelCase shape of Motor's `/courses/{courseId}/grades/summary`: Motor adds up
  * the whole cohort, so the browser never holds more than the numbers it draws.
  */
 
@@ -96,7 +96,7 @@ export interface EngineGradesSummaryChallengeDto {
   submitted: number;
 }
 
-/** Motor's `GET /courses/{courseId}/grades/summary`, in camelCase. */
+/** Motor's `/courses/{courseId}/grades/summary` (POST form, or GET), in camelCase. */
 export interface EngineGradesSummaryDto {
   courseId: string;
   generatedAt: string | null;

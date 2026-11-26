@@ -19,6 +19,7 @@ import {
   skipErrorToast,
 } from './auth.interceptor';
 import { caseConverterInterceptor } from './case-converter.interceptor';
+import { readOnlyRequest } from '../http/http-context-tokens';
 import { AuthService } from '../auth/auth.service';
 import { provideFakeI18n } from '../i18n/i18n-testing';
 import { ToastService } from '../services/toast.service';
@@ -1287,6 +1288,29 @@ describe('authInterceptor', () => {
       expect(errorResponse).toBeInstanceOf(ApiError);
       expect((errorResponse as ApiError).slug).toBe('service-unavailable');
       expect(toastSpy.error).toHaveBeenCalledWith(ERROR_MESSAGES['service-unavailable']);
+    });
+
+    it('resends a read-only POST once on a 503, like a read', async () => {
+      const results: unknown[] = [];
+
+      httpClient
+        .post('/api/grades/summary', { ids: [1] }, { context: readOnlyRequest() })
+        .subscribe(result => results.push(result));
+
+      httpTestingController
+        .expectOne('/api/grades/summary')
+        .flush(
+          { type: 'https://api.example.com/errors/service-unavailable', status: 503 },
+          { status: 503, statusText: 'Service Unavailable', headers: { 'Retry-After': '0' } },
+        );
+      await new Promise(resolve => setTimeout(resolve, 10));
+
+      const retry = httpTestingController.expectOne('/api/grades/summary');
+      expect(retry.request.method).toBe('POST');
+      retry.flush({ ok: true });
+
+      expect(results).toEqual([{ ok: true }]);
+      expect(toastSpy.error).not.toHaveBeenCalled();
     });
 
     it('routes failed 503 retry returning 401 through handleHttpError', async () => {

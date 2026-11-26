@@ -1,9 +1,10 @@
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, READ_ONLY_REQUEST } from '../../../core/http';
 import { HEATMAP_PAGE_SIZE } from './cohort-grades-summary.view';
 import { CohortGradesService } from './cohort-grades.service';
 import {
@@ -111,19 +112,30 @@ describe('CohortGradesSummaryService', () => {
   const pagedRoadmapColumns = vi.fn();
   const rosterPage = vi.fn();
   const get = vi.fn();
+  const post = vi.fn();
+
+  type PostCall = [
+    string,
+    Record<string, unknown>,
+    { params: Record<string, unknown>; context: HttpContext },
+  ];
+  const postCall = (index = 0): PostCall => post.mock.calls[index] as PostCall;
+  const statusError = (status: number): HttpErrorResponse =>
+    new HttpErrorResponse({ status, url: '/api/engine-challenge/courses/cohort-1/grades/summary' });
 
   beforeEach(() => {
     loadGradebookPage = vi.fn((_query: GradebookPageQuery) => of(firstPage));
     pagedRoadmapColumns.mockReset().mockReturnValue(of([column('c1'), column('c2', false)]));
     rosterPage.mockReset().mockReturnValue(of({ totalElements: 30 }));
     get.mockReset().mockReturnValue(of(dto()));
+    post.mockReset().mockReturnValue(of(dto()));
     TestBed.configureTestingModule({
       providers: [
         {
           provide: CohortGradesService,
           useValue: { loadGradebookPage, pagedRoadmapColumns, rosterPage },
         },
-        { provide: HttpGenericService, useValue: { get } },
+        { provide: HttpGenericService, useValue: { get, post } },
       ],
     });
     service = TestBed.inject(CohortGradesSummaryService);
@@ -135,12 +147,13 @@ describe('CohortGradesSummaryService', () => {
     const resource = TestBed.runInInjectionContext(() => service.summaryResource(cohortId));
     await settle();
 
+    expect(post).not.toHaveBeenCalled();
     expect(get).not.toHaveBeenCalled();
     expect(loadGradebookPage).not.toHaveBeenCalled();
     expect(resource.value()).toBeUndefined();
   });
 
-  it('summaryReadsTheEngineAggregateWithEnrolledCount', async () => {
+  it('summaryReadsTheEngineAggregateWithTheScopeInTheBodyAndEnrolledCountInTheUrl', async () => {
     const cohortId = signal<string | undefined>('cohort-1');
 
     TestBed.runInInjectionContext(() => service.summaryResource(cohortId));
@@ -148,6 +161,49 @@ describe('CohortGradesSummaryService', () => {
 
     // The enrolled students are one participants read of a single row: only its total matters.
     expect(rosterPage).toHaveBeenCalledWith({ cohortId: 'cohort-1', page: 0, size: 1 });
+    const [url, body, options] = postCall();
+    expect(url).toBe('/engine-challenge/courses/cohort-1/grades/summary');
+    expect(body).toEqual({ challengeIds: ['c1', 'c2'], mandatoryChallengeIds: ['c1'] });
+    expect(options.params).toEqual({ enrolled_count: 30 });
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it('submissions_courseWithoutMandatoryChallenges_sendsNoMandatoryList', async () => {
+    pagedRoadmapColumns.mockReturnValue(of([column('c1', false)]));
+    const cohortId = signal<string | undefined>('cohort-1');
+
+    TestBed.runInInjectionContext(() => service.submissionsResource(cohortId));
+    await settle();
+
+    expect(Object.keys(postCall()[1])).toEqual(['challengeIds']);
+  });
+
+  it('submissions_courseWithManyChallenges_keepsEveryIdOutOfTheUrl', async () => {
+    // 164 challenges, as Programacion V: in the query string they built a URL the Gateway refused.
+    const many = Array.from({ length: 164 }, (_, index) =>
+      column(`00000000-0000-4000-8000-${String(index).padStart(12, '0')}`, index % 2 === 0),
+    );
+    pagedRoadmapColumns.mockReturnValue(of(many));
+    const cohortId = signal<string | undefined>('cohort-1');
+
+    const resource = TestBed.runInInjectionContext(() => service.submissionsResource(cohortId));
+    await settle();
+
+    const [url, body, options] = postCall();
+    expect(url).toBe('/engine-challenge/courses/cohort-1/grades/summary');
+    expect(body['challengeIds']).toHaveLength(164);
+    expect(body['mandatoryChallengeIds']).toHaveLength(82);
+    expect(options.params).toEqual({ enrolled_count: 30 });
+    expect(resource.error()).toBeUndefined();
+  });
+
+  it('submissions_engineWithoutThePostForm_readsTheQueryForm', async () => {
+    post.mockReturnValue(throwError(() => statusError(405)));
+    const cohortId = signal<string | undefined>('cohort-1');
+
+    const resource = TestBed.runInInjectionContext(() => service.submissionsResource(cohortId));
+    await settle();
+
     const [url, options] = get.mock.calls[0] as [string, { params: Record<string, unknown> }];
     expect(url).toBe('/engine-challenge/courses/cohort-1/grades/summary');
     expect(options.params).toEqual({
@@ -155,6 +211,38 @@ describe('CohortGradesSummaryService', () => {
       mandatory_challenge_ids: 'c1',
       enrolled_count: 30,
     });
+    expect(resource.value()?.summary.challenges[0]).toMatchObject({ submitted: 12 });
+  });
+
+  it('submissions_postFailsForAnotherReason_reportsItWithoutAskingAgain', async () => {
+    post.mockReturnValue(throwError(() => statusError(500)));
+    const cohortId = signal<string | undefined>('cohort-1');
+
+    const resource = TestBed.runInInjectionContext(() => service.submissionsResource(cohortId));
+    await settle();
+
+    expect(get).not.toHaveBeenCalled();
+    expect(resource.error()).toBeTruthy();
+  });
+
+  it.each([404, 501])('submissions_postAnswers%i_readsTheQueryForm', async status => {
+    post.mockReturnValue(throwError(() => statusError(status)));
+    const cohortId = signal<string | undefined>('cohort-1');
+
+    const resource = TestBed.runInInjectionContext(() => service.submissionsResource(cohortId));
+    await settle();
+
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(resource.error()).toBeUndefined();
+  });
+
+  it('summary_post_isMarkedAsAReadOnlyRequest', async () => {
+    const cohortId = signal<string | undefined>('cohort-1');
+
+    TestBed.runInInjectionContext(() => service.summaryResource(cohortId));
+    await settle();
+
+    expect(postCall()[2].context.get(READ_ONLY_REQUEST)).toBe(true);
   });
 
   it('summaryResource_answer_isTheEngineSummaryOfTheCohort', async () => {
@@ -171,7 +259,7 @@ describe('CohortGradesSummaryService', () => {
   });
 
   it('approvalRateUsesPassedOverDecided', async () => {
-    get.mockReturnValue(
+    post.mockReturnValue(
       of(
         dto({
           challenges: [
@@ -227,6 +315,7 @@ describe('CohortGradesSummaryService', () => {
     const resource = TestBed.runInInjectionContext(() => service.summaryResource(cohortId));
     await settle();
 
+    expect(post).not.toHaveBeenCalled();
     expect(get).not.toHaveBeenCalled();
     expect(resource.value()?.summary).toMatchObject({
       status: 'NO_DATA',
@@ -250,7 +339,7 @@ describe('CohortGradesSummaryService', () => {
   });
 
   it('summaryResource_readFails_reportsTheError', async () => {
-    get.mockReturnValue(throwError(() => new Error('boom')));
+    post.mockReturnValue(throwError(() => new Error('boom')));
     const cohortId = signal<string | undefined>('cohort-1');
 
     const resource = TestBed.runInInjectionContext(() => service.summaryResource(cohortId));

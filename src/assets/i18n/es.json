@@ -867,19 +867,6 @@
       "THEORY_CONTENT_POINTS_HAS_ATTEMPTS": "No podés cambiar los puntajes mientras el cuestionario tenga intentos abiertos.",
       "THEORY_CONTENT_POINTS_QUESTIONS_MISMATCH": "Los puntajes no corresponden a las preguntas del cuestionario. Revisá la selección.",
       "THEORY_CONTENT_POINTS_TOTAL_MISMATCH": "La suma de puntajes no coincide con el total del cuestionario. Revisá los puntajes.",
-      "content": {
-        "draw_rule": {
-          "not_enough_questions": "Pediste sortear más preguntas de las que hay.",
-          "points_mismatch": "Las preguntas que se sortean tienen que valer lo mismo.",
-          "teacher_review_not_allowed": "Las preguntas de respuesta abierta no pueden entrar en el sorteo: las corrige el profesor. Dejalas fuera del sorteo o quitá el sorteo.",
-          "wizard_not_allowed": "Un cuestionario creado con el Mago no admite sorteo de preguntas. Desactivá «Sortear preguntas por alumno» o creá el cuestionario sin el Mago.",
-          "duplicated": "Una pregunta figura repetida en el sorteo. Quitá la repetida y volvé a guardar.",
-          "unknown": "La regla del sorteo no se pudo validar. Revisá la cantidad a sortear y los puntajes, y volvé a intentar."
-        },
-        "points": {
-          "total_mismatch": "La suma de puntajes no coincide con el total del cuestionario. Revisá los puntajes."
-        }
-      },
       "THEORY_CONTENT_DRAW_RULE_INVALID": "La configuración del sorteo no es válida. Revisá la cantidad a sortear y los puntajes.",
       "THEORY_RECALCULATION_MANUAL_REVIEW_REQUIRED": "Este cambio requiere revisar correcciones manuales de las preguntas afectadas.",
       "THEORY_QUIZ_ITEMS_INVALID": "Revisá las preguntas seleccionadas antes de guardar el cuestionario.",
@@ -32889,6 +32876,14 @@
     "title": "Tu personaje"
   },
   "theoryBank": {
+    "drawRule": {
+      "not_enough_questions": "Pediste sortear más preguntas de las que hay.",
+      "points_mismatch": "Las preguntas que se sortean tienen que valer lo mismo.",
+      "teacher_review_not_allowed": "Las preguntas de respuesta abierta no pueden entrar en el sorteo: las corrige el profesor. Dejalas fuera del sorteo o quitá el sorteo.",
+      "wizard_not_allowed": "Un cuestionario creado con el Mago no admite sorteo de preguntas. Desactivá «Sortear preguntas por alumno» o creá el cuestionario sin el Mago.",
+      "duplicated": "Una pregunta figura repetida en el sorteo. Quitá la repetida y volvé a guardar.",
+      "unknown": "La regla del sorteo no se pudo validar. Revisá la cantidad a sortear y los puntajes, y volvé a intentar."
+    },
     "errors": {
       "library": {
         "criterion": {

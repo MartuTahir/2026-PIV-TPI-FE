@@ -867,19 +867,6 @@
       "THEORY_CONTENT_POINTS_HAS_ATTEMPTS": "You cannot change the points while the quiz has open attempts.",
       "THEORY_CONTENT_POINTS_QUESTIONS_MISMATCH": "The points do not match the quiz questions. Review the selection.",
       "THEORY_CONTENT_POINTS_TOTAL_MISMATCH": "The points do not add up to the quiz total. Review the points.",
-      "content": {
-        "draw_rule": {
-          "not_enough_questions": "You asked to draw more questions than there are.",
-          "points_mismatch": "The drawn questions must be worth the same.",
-          "teacher_review_not_allowed": "Open-answer questions cannot be part of the draw: the teacher grades them. Leave them out of the draw or turn the draw off.",
-          "wizard_not_allowed": "A quiz created with the Wizard does not allow a question draw. Turn off «Draw questions for each student» or create the quiz without the Wizard.",
-          "duplicated": "A question appears twice in the draw. Remove the repeated one and save again.",
-          "unknown": "The draw rule could not be validated. Check the number to draw and the points, and try again."
-        },
-        "points": {
-          "total_mismatch": "The points do not add up to the quiz total. Review the points."
-        }
-      },
       "THEORY_CONTENT_DRAW_RULE_INVALID": "The draw setup is not valid. Check the number to draw and the points.",
       "THEORY_RECALCULATION_MANUAL_REVIEW_REQUIRED": "This change requires reviewing manual grades for the affected questions.",
       "THEORY_QUIZ_ITEMS_INVALID": "Review the selected questions before saving the quiz.",
@@ -32889,6 +32876,14 @@
     "title": "Your character"
   },
   "theoryBank": {
+    "drawRule": {
+      "not_enough_questions": "You asked to draw more questions than there are.",
+      "points_mismatch": "The drawn questions must be worth the same.",
+      "teacher_review_not_allowed": "Open-answer questions cannot be part of the draw: the teacher grades them. Leave them out of the draw or turn the draw off.",
+      "wizard_not_allowed": "A quiz created with the Wizard does not allow a question draw. Turn off «Draw questions for each student» or create the quiz without the Wizard.",
+      "duplicated": "A question appears twice in the draw. Remove the repeated one and save again.",
+      "unknown": "The draw rule could not be validated. Check the number to draw and the points, and try again."
+    },
     "errors": {
       "library": {
         "criterion": {
