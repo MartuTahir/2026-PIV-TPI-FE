@@ -74,3 +74,9 @@ export function retainedResource<T>(
 
   return { value, isFirstLoading, initialError };
 }
+
+/**
+ * How often the professor's management catalog reads its data again in the background. Slower than
+ * the student lists: it reloads six reads at once (catalog, type and status totals, week sales).
+ */
+export const MANAGE_LIST_POLL_MS = 30_000;

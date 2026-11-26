@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
   computed,
   effect,
   inject,
@@ -30,6 +31,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
+import { ReloadableResource, reloadAfterWrite } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -38,6 +40,8 @@ import {
   persistViewMode,
   readPersistedViewMode,
 } from '../../../../core/utils/persisted-view-mode.util';
+import { pollEvery } from '../../../../core/utils/poll-every';
+import { MANAGE_LIST_POLL_MS } from '../../data-access/market-list-live-refresh';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
@@ -432,17 +436,13 @@ export class CatalogManagePageComponent {
   private readonly toast = inject(ToastService);
   private readonly context = inject(CourseMarketContextService);
   private readonly goalsService = inject(CourseGoalsManageService);
+  private readonly injector = inject(Injector);
 
   protected readonly publishCloseLink = computed(() => this.link(this.courseId()));
 
   protected onEditorDeactivate(): void {
     // The catalog stays mounted under the panel: what was published or edited shows up now.
-    this.catalog.reload();
-    this.statusTotals.forEach(total => total.reload());
-    this.typeTotals.forEach(total => total.reload());
-    this.publishedResource.reload();
-    this.pausedResource.reload();
-    this.weekSales.reload();
+    this.reloadAll();
   }
 
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
@@ -539,6 +539,28 @@ export class CatalogManagePageComponent {
     });
     const timer = setInterval(() => this.now.set(new Date()), CLOCK_TICK_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    // Offers published, edited or sold elsewhere show up without pressing F5.
+    pollEvery(() => this.reloadAll(), {
+      intervalMs: MANAGE_LIST_POLL_MS,
+      isBusy: () => this.liveResources().some(resource => resource.isLoading()),
+    });
+  }
+
+  /** Everything the page reads: the list, the filter counts and the overview strip. */
+  private liveResources(): ReloadableResource[] {
+    return [
+      this.catalog,
+      ...this.statusTotals,
+      ...this.typeTotals,
+      this.publishedResource,
+      this.pausedResource,
+      this.weekSales,
+    ];
+  }
+
+  /** Reads everything again; a read already running is asked once more when it ends. */
+  private reloadAll(): void {
+    this.liveResources().forEach(resource => reloadAfterWrite(resource, this.injector));
   }
 
   private stateOf(offer: CourseCatalogManageOffer): OfferPublicationState {
@@ -824,10 +846,7 @@ export class CatalogManagePageComponent {
       next: () => {
         this.awaitingReload.update(current => new Set(current).add(offerId));
         this.setToggling(offerId, false);
-        this.catalog.reload();
-        this.statusTotals.forEach(total => total.reload());
-        this.publishedResource.reload();
-        this.pausedResource.reload();
+        this.reloadAll();
         if (active) {
           this.toast.success(
             this.i18n.t('marketplace.manage.backInStore', { name: offer.customName }),
@@ -898,10 +917,7 @@ export class CatalogManagePageComponent {
         next: () => {
           this.awaitingReload.update(current => new Set(current).add(offer.id));
           this.setToggling(offer.id, false);
-          this.catalog.reload();
-          this.statusTotals.forEach(total => total.reload());
-          this.publishedResource.reload();
-          this.pausedResource.reload();
+          this.reloadAll();
           this.toast.success(
             this.i18n.t('marketplace.manage.backInStore', { name: offer.customName }),
           );

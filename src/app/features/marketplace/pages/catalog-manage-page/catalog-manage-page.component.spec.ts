@@ -20,6 +20,7 @@ import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { SEARCH_DEBOUNCE_MS } from '../../data-access/catalog-paging';
 import { searchable } from '../../data-access/catalog-search';
+import { MANAGE_LIST_POLL_MS } from '../../data-access/market-list-live-refresh';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import { CatalogManagePageComponent } from './catalog-manage-page.component';
 
@@ -687,6 +688,23 @@ describe('CatalogManagePageComponent', () => {
       page.now.set(new Date(Date.UTC(2026, 9, 4, 15, 0, 0)));
       fixture.detectChanges();
       expect(text()).toContain('Vencida');
+    });
+  });
+
+  describe('live refresh', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('reads the catalog again on every tick, so offers changed elsewhere show up without F5', async () => {
+      // Only the intervals are fake: `settle` waits on real timeouts.
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      await renderOffers();
+      expect(offerCards().length).toBe(3);
+
+      served = [...managementOffers, ...extraShields(1)];
+      vi.advanceTimersByTime(MANAGE_LIST_POLL_MS);
+      await settle();
+
+      expect(offerCards().length).toBe(4);
     });
   });
 
