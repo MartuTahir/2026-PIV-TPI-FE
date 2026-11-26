@@ -77,6 +77,7 @@ export function retainedResource<T>(
 
 /**
  * How often the professor's management catalog reads its data again in the background. Slower than
- * the student lists: it reloads six reads at once (catalog, type and status totals, week sales).
+ * the student lists: each tick reloads sixteen reads at once (the catalog, four status totals,
+ * seven type totals, published and paused totals, week sales and the open goal).
  */
 export const MANAGE_LIST_POLL_MS = 30_000;

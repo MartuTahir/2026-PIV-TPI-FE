@@ -798,15 +798,75 @@ describe('CatalogManagePageComponent', () => {
       expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBeNull();
     });
 
+    it('keeps an offer busy when the stale poll read and the pause answer back to back', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      await renderOffers();
+      await nextPoll();
+      const stale = http.match(isCatalogRead);
+      menuEntry(cardOf('Escudo Arcano'), 'Pausar')?.click();
+      fixture.detectChanges();
+      buttonNamed('Pausar oferta')?.click();
+      fixture.detectChanges();
+      const pause = http.expectOne(`${CATALOG_URL}/101`);
+
+      // Both answers arrive before any change detection, the stale read first.
+      stale.forEach(answer);
+      pause.flush({ ...managementOffers[0], active: false });
+      fixture.detectChanges();
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+      expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBe('true');
+
+      served = [{ ...managementOffers[0], active: false }, ...managementOffers.slice(1)];
+      await settle();
+      expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBeNull();
+    });
+
+    /** Answers every read of the overview and the catalog with a 502, a transient failure. */
+    function failEverything(): void {
+      http
+        .match(request => isCatalogRead(request) || isSales(request) || isOpenGoals(request))
+        .forEach(read => read.flush('down', { status: 502, statusText: 'Bad Gateway' }));
+    }
+
+    /** What the overview strip shows, read from the page. */
+    function overview(): { orders: number | null; coins: number | null; goal: number | undefined } {
+      const page = fixture.componentInstance as unknown as {
+        weeklyOrders(): number | null;
+        weeklyCoins(): number | null;
+        overviewGoal(): { percent: number } | null | undefined;
+      };
+      return {
+        orders: page.weeklyOrders(),
+        coins: page.weeklyCoins(),
+        goal: page.overviewGoal()?.percent,
+      };
+    }
+
     it('keeps the last page, the filter counts and the overview when a background read fails', async () => {
       vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
       await renderOffers();
+
+      // A first tick brings real figures into the overview.
+      await nextPoll();
+      http.match(isCatalogRead).forEach(answer);
+      http
+        .match(isSales)
+        .forEach(read => read.flush({ confirmedOrders: 7, totalCoinsSpent: 1200 }));
+      http.match(isOpenGoals).forEach(read =>
+        read.flush({
+          content: [{ progressPercent: 40, confirmedAmount: 40, targetAmount: 100 }],
+          page: { number: 0, size: 1, totalElements: 1, totalPages: 1 },
+        }),
+      );
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+      expect(overview()).toEqual({ orders: 7, coins: 1200, goal: 40 });
       const typesBefore = filterLabels('Tipo');
 
+      // The next tick fails everywhere: nothing on screen changes.
       await nextPoll();
-      http
-        .match(isCatalogRead)
-        .forEach(read => read.flush('down', { status: 502, statusText: 'Bad Gateway' }));
+      failEverything();
       await new Promise(resolve => setTimeout(resolve));
       fixture.detectChanges();
 
@@ -814,6 +874,22 @@ describe('CatalogManagePageComponent', () => {
       expect(offerCards().length).toBe(3);
       expect(filterLabels('Estado')[1]).toBe('Activas (1)');
       expect(filterLabels('Tipo')).toEqual(typesBefore);
+      expect(overview()).toEqual({ orders: 7, coins: 1200, goal: 40 });
+    });
+
+    it('keeps the page when a background read answers 403, instead of the forbidden state', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      await renderOffers();
+
+      await nextPoll();
+      http
+        .match(isCatalogRead)
+        .forEach(read => read.flush('no', { status: 403, statusText: 'Forbidden' }));
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+
+      expect(element().querySelector('app-manage-forbidden-state')).toBeNull();
+      expect(offerCards().length).toBe(3);
     });
 
     it('asks for a new sales window when the day changes, not when the clock ticks', async () => {

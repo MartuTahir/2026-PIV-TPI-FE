@@ -1,4 +1,10 @@
-import { Injector, signal, WritableSignal } from '@angular/core';
+import {
+  EnvironmentInjector,
+  Injector,
+  createEnvironmentInjector,
+  signal,
+  WritableSignal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, Mock, vi } from 'vitest';
 
@@ -75,6 +81,25 @@ describe('reloadAfterWrite', () => {
     expect(resource.isLoading()).toBe(true);
 
     reloadAfterWrite(resource, injector);
+    resource.isLoading.set(false);
+    TestBed.tick();
+
+    expect(resource.isLoading()).toBe(true);
+  });
+
+  it('aWatcherDestroyedWithItsInjector_doesNotBlockLaterWrites', () => {
+    const resource = fakeResource(true);
+    const short = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+
+    reloadAfterWrite(resource, short);
+    short.destroy();
+    resource.isLoading.set(false);
+    TestBed.tick();
+    // The load ended with nobody watching: it was not followed by a read.
+    expect(resource.isLoading()).toBe(false);
+
+    resource.isLoading.set(true);
+    reloadAfterWrite(resource, TestBed.inject(Injector));
     resource.isLoading.set(false);
     TestBed.tick();
 

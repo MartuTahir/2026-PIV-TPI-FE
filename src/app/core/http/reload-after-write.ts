@@ -1,4 +1,4 @@
-import { Injector, Signal, effect, untracked } from '@angular/core';
+import { DestroyRef, Injector, Signal, effect, untracked } from '@angular/core';
 
 /** What `reloadAfterWrite` needs from a resource: `HttpResourceRef` and `SafeResource` both fit. */
 export interface ReloadableResource {
@@ -21,11 +21,15 @@ const waiting = new WeakSet<ReloadableResource>();
 export function reloadAfterWrite(resource: ReloadableResource, injector: Injector): void {
   if (resource.reload() || !untracked(resource.isLoading) || waiting.has(resource)) return;
   waiting.add(resource);
+  // A watcher that dies with its injector, even before it first runs, must not leave the resource
+  // marked as waiting.
+  const forget = injector.get(DestroyRef).onDestroy(() => waiting.delete(resource));
   const watcher = effect(
     () => {
       if (resource.isLoading()) return;
       watcher.destroy();
       waiting.delete(resource);
+      forget();
       untracked(() => resource.reload());
     },
     { injector },

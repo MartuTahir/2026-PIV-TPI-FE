@@ -490,6 +490,20 @@ export class CatalogManagePageComponent {
     size: () => this.pageSize(),
   });
 
+  /**
+   * The catalog as the poll and the writes reload it. A read counts where it starts, with no
+   * need to watch `isLoading` flip: a poll read that began before a write can never be mistaken
+   * for the read that follows it.
+   */
+  private readonly countedCatalog: ReloadableResource = {
+    isLoading: this.catalog.isLoading,
+    reload: () => {
+      const started = this.catalog.reload();
+      if (started) this.catalogReloadsStarted++;
+      return started;
+    },
+  };
+
   /** Parameters of the page asked for: a failure of a new page or filter is shown, a poll's is not. */
   private readonly catalogRequest = computed(
     () =>
@@ -514,7 +528,9 @@ export class CatalogManagePageComponent {
   readonly total = computed(() => this.loaded()?.page.totalElements ?? 0);
 
   /** Whole page renders the forbidden state instead of its content when true. */
-  readonly forbidden = computed(() => !this.canEdit() || isMarketForbidden(this.catalog.error()));
+  readonly forbidden = computed(
+    () => !this.canEdit() || isMarketForbidden(this.catalogState.initialError()),
+  );
 
   /** Spinner only before the first answer: a reload keeps the page in place. */
   readonly loadingFirstTime = computed(() => this.catalog.isLoading() && !this.loaded());
@@ -548,14 +564,11 @@ export class CatalogManagePageComponent {
     // A reloaded catalog proves a toggle took effect, but only one that started after the write: a
     // poll read that was already running lands the old value and must not free the offers.
     effect(() => {
-      const loading = this.catalog.isLoading();
+      if (this.catalog.isLoading()) return;
       untracked(() => {
-        this.catalogLoadCounted = loading;
-        if (loading) {
-          this.catalogLoadsStarted++;
-        } else if (
+        if (
           this.awaitingReload().size > 0 &&
-          this.catalogLoadsStarted > this.catalogLoadsAtWrite
+          this.catalogReloadsStarted > this.catalogReloadsAtWrite
         ) {
           this.awaitingReload.set(new Set());
         }
@@ -570,7 +583,7 @@ export class CatalogManagePageComponent {
   /** Everything the page reads: the list, the filter counts and the overview strip. */
   private liveResources(): ReloadableResource[] {
     return [
-      this.catalog,
+      this.countedCatalog,
       ...this.statusTotals,
       ...this.typeTotals,
       this.publishedResource,
@@ -809,14 +822,11 @@ export class CatalogManagePageComponent {
   /** Offers whose request succeeded but whose reloaded catalog has not arrived yet. */
   private readonly awaitingReload = signal<ReadonlySet<number>>(new Set());
 
-  /** Loads of the catalog that have started. */
-  private catalogLoadsStarted = 0;
+  /** Catalog reads started by `reload()`: the poll, a write, or a read queued behind a load. */
+  private catalogReloadsStarted = 0;
 
-  /** Whether the catalog was loading the last time the counter looked. */
-  private catalogLoadCounted = false;
-
-  /** `catalogLoadsStarted` when the last write succeeded: only a later load proves it. */
-  private catalogLoadsAtWrite = 0;
+  /** `catalogReloadsStarted` when the last write succeeded: only a later read proves it. */
+  private catalogReloadsAtWrite = 0;
 
   /** Offers that must not be toggled again: `offers()` may still hold their pre-change value. */
   readonly toggling = computed(() => new Set([...this.inFlight(), ...this.awaitingReload()]));
@@ -895,10 +905,7 @@ export class CatalogManagePageComponent {
 
   /** Keeps an offer busy until a catalog read that started after its write has landed. */
   private awaitReload(offerId: number): void {
-    // A read the counter has not seen yet (started since the last change detection) began before
-    // this write too.
-    const unseen = untracked(this.catalog.isLoading) && !this.catalogLoadCounted;
-    this.catalogLoadsAtWrite = this.catalogLoadsStarted + (unseen ? 1 : 0);
+    this.catalogReloadsAtWrite = this.catalogReloadsStarted;
     this.awaitingReload.update(current => new Set(current).add(offerId));
   }
 
