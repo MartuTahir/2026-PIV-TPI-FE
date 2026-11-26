@@ -531,19 +531,25 @@ export class CatalogManagePageComponent {
       () => (this.catalog.hasValue() ? this.catalog.value().page.totalElements : undefined),
       () => this.pageSize(),
     );
-    // The reloaded catalog is what proves a toggle took effect: only then are its offers free again.
+    // A reloaded catalog proves a toggle took effect, but only one that started after the write: a
+    // poll read that was already running lands the old value and must not free the offers.
     effect(() => {
-      if (!this.catalog.isLoading() && untracked(() => this.awaitingReload().size > 0)) {
-        untracked(() => this.awaitingReload.set(new Set()));
-      }
+      const loading = this.catalog.isLoading();
+      untracked(() => {
+        if (loading) {
+          this.catalogLoadsStarted++;
+        } else if (
+          this.awaitingReload().size > 0 &&
+          this.catalogLoadsStarted > this.catalogLoadsAtWrite
+        ) {
+          this.awaitingReload.set(new Set());
+        }
+      });
     });
     const timer = setInterval(() => this.now.set(new Date()), CLOCK_TICK_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
     // Offers published, edited or sold elsewhere show up without pressing F5.
-    pollEvery(() => this.reloadAll(), {
-      intervalMs: MANAGE_LIST_POLL_MS,
-      isBusy: () => this.liveResources().some(resource => resource.isLoading()),
-    });
+    pollEvery(() => this.pollAll(), { intervalMs: MANAGE_LIST_POLL_MS });
   }
 
   /** Everything the page reads: the list, the filter counts and the overview strip. */
@@ -555,7 +561,18 @@ export class CatalogManagePageComponent {
       this.publishedResource,
       this.pausedResource,
       this.weekSales,
+      this.openGoals,
     ];
+  }
+
+  /**
+   * One background tick: reads again only what is idle, so a slow read (the sales summary, say)
+   * never keeps the rest of the page from refreshing.
+   */
+  private pollAll(): void {
+    this.liveResources()
+      .filter(resource => !resource.isLoading())
+      .forEach(resource => resource.reload());
   }
 
   /** Reads everything again; a read already running is asked once more when it ends. */
@@ -579,7 +596,11 @@ export class CatalogManagePageComponent {
   /** What the store sold in the last seven days. */
   private readonly weekSales = this.manageService.salesSummaryResource(() => {
     const courseId = this.editableCourseId();
-    return courseId ? { courseId, ...lastWeek(new Date()) } : undefined;
+    return courseId ? { courseId, ...this.weekRange() } : undefined;
+  });
+  /** The seven days up to today; it changes only when the day does, so a tick of `now` is not a new read. */
+  private readonly weekRange = computed(() => lastWeek(this.now()), {
+    equal: (a, b) => a.from === b.from && a.to === b.to,
   });
   /** The goal that is open now, if any: one page of one. */
   private readonly openGoals = this.goalsService.list(
@@ -759,6 +780,12 @@ export class CatalogManagePageComponent {
   /** Offers whose request succeeded but whose reloaded catalog has not arrived yet. */
   private readonly awaitingReload = signal<ReadonlySet<number>>(new Set());
 
+  /** Loads of the catalog that have started. */
+  private catalogLoadsStarted = 0;
+
+  /** `catalogLoadsStarted` when the last write succeeded: only a later load proves it. */
+  private catalogLoadsAtWrite = 0;
+
   /** Offers that must not be toggled again: `offers()` may still hold their pre-change value. */
   readonly toggling = computed(() => new Set([...this.inFlight(), ...this.awaitingReload()]));
 
@@ -834,6 +861,12 @@ export class CatalogManagePageComponent {
     this.pauseCandidate.set(null);
   }
 
+  /** Keeps an offer busy until a catalog read that started after its write has landed. */
+  private awaitReload(offerId: number): void {
+    this.catalogLoadsAtWrite = this.catalogLoadsStarted;
+    this.awaitingReload.update(current => new Set(current).add(offerId));
+  }
+
   /** Pauses or activates an offer in place, then reloads the catalog and says what happened. */
   private applyToggle(offerId: number): void {
     const offer = this.offers().find(candidate => candidate.id === offerId);
@@ -844,7 +877,7 @@ export class CatalogManagePageComponent {
     this.setToggling(offerId, true);
     this.manageService.update(this.courseId(), offerId, togglePayload(offer, active)).subscribe({
       next: () => {
-        this.awaitingReload.update(current => new Set(current).add(offerId));
+        this.awaitReload(offerId);
         this.setToggling(offerId, false);
         this.reloadAll();
         if (active) {
@@ -915,7 +948,7 @@ export class CatalogManagePageComponent {
       })
       .subscribe({
         next: () => {
-          this.awaitingReload.update(current => new Set(current).add(offer.id));
+          this.awaitReload(offer.id);
           this.setToggling(offer.id, false);
           this.reloadAll();
           this.toast.success(

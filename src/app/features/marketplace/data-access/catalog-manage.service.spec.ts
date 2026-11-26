@@ -460,6 +460,11 @@ describe('CatalogManageService · paged catalog', () => {
     TestBed.tick();
     http.expectNone(() => true);
 
+    // Neither is zero an offer: it would end in a 404.
+    offerId.set(0);
+    TestBed.tick();
+    http.expectNone(() => true);
+
     offerId.set(42);
     TestBed.tick();
     const req = http.expectOne(`${CATALOG_URL}/42`);
