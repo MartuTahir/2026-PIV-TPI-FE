@@ -115,6 +115,17 @@ describe('reloadAfterWrite', () => {
     expect(resource.reload).toHaveBeenCalledTimes(1);
   });
 
+  it('anUnexpectedInjectorFailure_isNotSwallowed', () => {
+    const resource = fakeResource(true);
+    const broken = {
+      get: () => {
+        throw new Error('boom');
+      },
+    } as unknown as Injector;
+
+    expect(() => reloadAfterWrite(resource, broken)).toThrow('boom');
+  });
+
   it('anInjectorAlreadyDestroyed_isIgnoredWithoutThrowing', () => {
     const resource = fakeResource(true);
     const gone = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));

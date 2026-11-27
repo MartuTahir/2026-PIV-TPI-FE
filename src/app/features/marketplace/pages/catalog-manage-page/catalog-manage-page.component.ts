@@ -570,13 +570,24 @@ export class CatalogManagePageComponent {
     // poll read that was already running lands the old value and must not free the offers. A read
     // that failed proves nothing either: the list still shows the pre-write state.
     effect(() => {
-      if (this.catalog.isLoading() || this.catalog.error()) return;
+      if (this.catalog.isLoading()) return;
+      const failed = this.catalog.error();
       untracked(() => {
         if (
-          this.awaitingReload().size > 0 &&
-          this.catalogReloadsStarted > this.catalogReloadsAtWrite
+          this.awaitingReload().size === 0 ||
+          this.catalogReloadsStarted <= this.catalogReloadsAtWrite
         ) {
+          return;
+        }
+        if (!failed) {
           this.awaitingReload.set(new Set());
+        } else if (!this.refreshFailureShown) {
+          // The retained page hides the failure, so say why the offer stays locked (once per write).
+          this.refreshFailureShown = true;
+          this.toast.warning(
+            this.i18n.t('marketplace.manage.refreshFailedTitle'),
+            this.i18n.t('marketplace.manage.refreshFailedDetail'),
+          );
         }
       });
     });
@@ -834,6 +845,9 @@ export class CatalogManagePageComponent {
   /** `catalogReloadsStarted` when the last write succeeded: only a later read proves it. */
   private catalogReloadsAtWrite = 0;
 
+  /** Whether the failed follow-up read of the last write was already told to the professor. */
+  private refreshFailureShown = false;
+
   /** Offers that must not be toggled again: `offers()` may still hold their pre-change value. */
   readonly toggling = computed(() => new Set([...this.inFlight(), ...this.awaitingReload()]));
 
@@ -912,6 +926,7 @@ export class CatalogManagePageComponent {
   /** Keeps an offer busy until a catalog read that started after its write has landed. */
   private awaitReload(offerId: number): void {
     this.catalogReloadsAtWrite = this.catalogReloadsStarted;
+    this.refreshFailureShown = false;
     this.awaitingReload.update(current => new Set(current).add(offerId));
   }
 

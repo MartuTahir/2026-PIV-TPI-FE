@@ -9687,6 +9687,8 @@
       "loadCatalogFallback": "Não foi possível carregar o catálogo de cursos.",
       "loadOfferFallback": "Não foi possível ler a oferta do catálogo do curso.",
       "toggleFallback": "Não foi possível atualizar a oferta.",
+      "refreshFailedTitle": "A alteração foi salva, mas a lista não foi atualizada",
+      "refreshFailedDetail": "A oferta fica bloqueada até que o catálogo carregue de novo, o que é tentado a cada 30 segundos.",
       "backInStore": "\"{{ name }}\" está de volta à loja.",
       "removedFromStore": "\"{{ name }}\" foi removida da loja. Quem já a comprou a mantém.",
       "cohortFallback": "seu curso",

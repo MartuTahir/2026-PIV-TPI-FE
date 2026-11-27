@@ -825,6 +825,7 @@ describe('CatalogManagePageComponent', () => {
     it('keeps an offer busy when the follow-up read fails, until a later read succeeds', async () => {
       vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
       await renderOffers();
+      const warning = vi.spyOn(TestBed.inject(ToastService), 'warning');
       menuEntry(cardOf('Escudo Arcano'), 'Pausar')?.click();
       fixture.detectChanges();
       buttonNamed('Pausar oferta')?.click();
@@ -839,6 +840,17 @@ describe('CatalogManagePageComponent', () => {
       await new Promise(resolve => setTimeout(resolve));
       fixture.detectChanges();
       expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBe('true');
+      // The retained page hides the failure, so the professor is told why the offer stays locked.
+      expect(warning).toHaveBeenCalledTimes(1);
+
+      // A poll that fails again does not repeat the notice.
+      await nextPoll();
+      http
+        .match(isCatalogRead)
+        .forEach(read => read.flush('down', { status: 502, statusText: 'Bad Gateway' }));
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+      expect(warning).toHaveBeenCalledTimes(1);
 
       served = [{ ...managementOffers[0], active: false }, ...managementOffers.slice(1)];
       await nextPoll();

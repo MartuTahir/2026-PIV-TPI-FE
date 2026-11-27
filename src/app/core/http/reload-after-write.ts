@@ -25,8 +25,10 @@ export function reloadAfterWrite(resource: ReloadableResource, injector: Injecto
   let destroyRef: DestroyRef;
   try {
     destroyRef = injector.get(DestroyRef);
-  } catch {
-    return;
+  } catch (error) {
+    // Only the destroyed injector is expected here; anything else must not vanish silently.
+    if (error instanceof Error && error.message.includes('NG0205')) return;
+    throw error;
   }
   if (destroyRef.destroyed) return;
   waiting.add(resource);
