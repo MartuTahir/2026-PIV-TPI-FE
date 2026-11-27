@@ -31,22 +31,36 @@ export function reloadAfterWrite(resource: ReloadableResource, injector: Injecto
   } catch (error) {
     // Only the destroyed injector is expected here (Angular's INJECTOR_ALREADY_DESTROYED, -205);
     // anything else must not vanish silently, so it goes on to the caller.
-    if ((error as { code?: number }).code === INJECTOR_ALREADY_DESTROYED) return;
+    if (isInjectorDestroyedError(error)) return;
     throw error;
   }
   if (destroyRef.destroyed) return;
   waiting.add(resource);
-  // A watcher that dies with its injector, even before it first runs, must not leave the resource
-  // marked as waiting.
-  const forget = destroyRef.onDestroy(() => waiting.delete(resource));
-  const watcher = effect(
-    () => {
-      if (resource.isLoading()) return;
-      watcher.destroy();
-      waiting.delete(resource);
-      forget();
-      untracked(() => resource.reload());
-    },
-    { injector },
+  try {
+    // A watcher that dies with its injector, even before it first runs, must not leave the
+    // resource marked as waiting.
+    const forget = destroyRef.onDestroy(() => waiting.delete(resource));
+    const watcher = effect(
+      () => {
+        if (resource.isLoading()) return;
+        watcher.destroy();
+        waiting.delete(resource);
+        forget();
+        untracked(() => resource.reload());
+      },
+      { injector },
+    );
+  } catch (error) {
+    // No watcher was set up, so nothing would ever clear the mark: later writes must still read.
+    waiting.delete(resource);
+    throw error;
+  }
+}
+
+function isInjectorDestroyedError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === INJECTOR_ALREADY_DESTROYED
   );
 }

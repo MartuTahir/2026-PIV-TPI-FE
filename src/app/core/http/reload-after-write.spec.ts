@@ -1,4 +1,5 @@
 import {
+  DestroyRef,
   EnvironmentInjector,
   Injector,
   createEnvironmentInjector,
@@ -124,6 +125,46 @@ describe('reloadAfterWrite', () => {
     } as unknown as Injector;
 
     expect(() => reloadAfterWrite(resource, broken)).toThrow('boom');
+  });
+
+  it('aNonObjectInjectorFailure_isRethrownAsItIs', () => {
+    const resource = fakeResource(true);
+    const failure: unknown = undefined;
+    const broken = {
+      get: () => {
+        throw failure;
+      },
+    } as unknown as Injector;
+
+    let thrown: unknown = 'nothing';
+    try {
+      reloadAfterWrite(resource, broken);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeUndefined();
+  });
+
+  it('aWatcherThatCouldNotBeSetUp_doesNotLeaveTheResourceWaiting', () => {
+    const resource = fakeResource(true);
+    const failingSetup = {
+      get: (): Pick<DestroyRef, 'destroyed' | 'onDestroy'> => ({
+        destroyed: false,
+        onDestroy: (): never => {
+          throw new Error('setup failed');
+        },
+      }),
+    } as unknown as Injector;
+
+    expect(() => reloadAfterWrite(resource, failingSetup)).toThrow('setup failed');
+
+    // A later write on a live injector still gets its follow-up read.
+    reloadAfterWrite(resource, TestBed.inject(Injector));
+    resource.isLoading.set(false);
+    TestBed.tick();
+
+    expect(resource.isLoading()).toBe(true);
   });
 
   it('anInjectorAlreadyDestroyed_isIgnoredWithoutThrowing', () => {
