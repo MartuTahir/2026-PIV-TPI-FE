@@ -262,12 +262,14 @@ export class CatalogManageService {
    */
   catalogOfferResource(
     courseId: () => string | undefined,
-    offerId: () => number | undefined,
+    offerId: () => number | null | undefined,
   ): HttpResourceRef<RawManageOffer | undefined> {
     return this.httpService.resource<RawManageOffer>(() => {
       const course = courseId();
       const offer = offerId();
-      return course && offer !== undefined
+      // The API sends `null`, not a missing key, for a reward with no source offer (a draft goal);
+      // only an id above zero names an offer, as in `course-goals-manage-rules`.
+      return course && offer != null && offer > 0
         ? { url: `${this.catalogPath(course)}/${offer}`, context: this.quiet() }
         : undefined;
     });

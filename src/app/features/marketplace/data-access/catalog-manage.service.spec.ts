@@ -448,10 +448,20 @@ describe('CatalogManageService · paged catalog', () => {
   });
 
   it('reads one offer by id as camelCase and stays idle without both ids', async () => {
-    const offerId = signal<number | undefined>(undefined);
+    const offerId = signal<number | null | undefined>(undefined);
     const resource = TestBed.runInInjectionContext(() =>
       service.catalogOfferResource(() => 'C1', offerId),
     );
+    TestBed.tick();
+    http.expectNone(() => true);
+
+    // A draft goal's reward has `sourceOfferId: null`: it must not request `/catalog/null`.
+    offerId.set(null);
+    TestBed.tick();
+    http.expectNone(() => true);
+
+    // Neither is zero an offer: it would end in a 404.
+    offerId.set(0);
     TestBed.tick();
     http.expectNone(() => true);
 

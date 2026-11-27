@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
   computed,
   effect,
   inject,
@@ -30,14 +31,18 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
+import { ReloadableResource, reloadAfterWrite } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import {
   persistViewMode,
   readPersistedViewMode,
 } from '../../../../core/utils/persisted-view-mode.util';
+import { pollEvery } from '../../../../core/utils/poll-every';
+import { MANAGE_LIST_POLL_MS, retainedResource } from '../../data-access/market-list-live-refresh';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
@@ -48,7 +53,7 @@ import {
   ManageCatalogStatus,
   mapOffer,
 } from '../../data-access/catalog-manage.service';
-import { clampToLastPage, debouncedTerm, lastLoaded } from '../../data-access/catalog-paging';
+import { clampToLastPage, debouncedTerm } from '../../data-access/catalog-paging';
 import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 import { togglePayload } from '../../data-access/catalog-manage-update';
 import { MAX_AI_CREDITS_PACKAGES, aiCreditsPackagesOf } from '../../data-access/ai-credits-reserve';
@@ -205,6 +210,16 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
           </generic-callout>
         }
 
+        @if (refreshNotice()) {
+          <generic-callout
+            class="refresh-notice"
+            tone="danger"
+            [title]="'marketplace.manage.refreshFailedTitle' | t"
+          >
+            <p>{{ 'marketplace.manage.refreshFailedDetail' | t }}</p>
+          </generic-callout>
+        }
+
         @if (!errorMessage()) {
           <app-market-overview
             [published]="publishedTotal()"
@@ -233,7 +248,7 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
             [title]="'marketplace.manage.loadFailedTitle' | t"
             [description]="message"
             [retryLabel]="'marketplace.manage.retry' | t"
-            (retry)="catalog.reload()"
+            (retry)="retryCatalog()"
           />
         } @else if (catalogEmpty()) {
           <generic-empty-state
@@ -430,19 +445,16 @@ export class CatalogManagePageComponent {
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
   private readonly toast = inject(ToastService);
+  private readonly logger = inject(LoggerService);
   private readonly context = inject(CourseMarketContextService);
   private readonly goalsService = inject(CourseGoalsManageService);
+  private readonly injector = inject(Injector);
 
   protected readonly publishCloseLink = computed(() => this.link(this.courseId()));
 
   protected onEditorDeactivate(): void {
     // The catalog stays mounted under the panel: what was published or edited shows up now.
-    this.catalog.reload();
-    this.statusTotals.forEach(total => total.reload());
-    this.typeTotals.forEach(total => total.reload());
-    this.publishedResource.reload();
-    this.pausedResource.reload();
-    this.weekSales.reload();
+    this.reloadAll();
   }
 
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
@@ -490,8 +502,41 @@ export class CatalogManagePageComponent {
     size: () => this.pageSize(),
   });
 
-  /** The last page that arrived, kept while the next one loads so the list does not flicker. */
-  private readonly loaded = lastLoaded(this.catalog, this.courseId);
+  /**
+   * The catalog as the poll and the writes reload it. A read counts where it starts, with no
+   * need to watch `isLoading` flip: a poll read that began before a write can never be mistaken
+   * for the read that follows it.
+   */
+  private readonly countedCatalog: ReloadableResource = {
+    isLoading: this.catalog.isLoading,
+    reload: () => {
+      const started = this.catalog.reload();
+      if (started) this.catalogReloadsStarted++;
+      return started;
+    },
+  };
+
+  /** Retry of the error state: counted like every other catalog read, so a pending toggle unlocks. */
+  retryCatalog(): void {
+    this.countedCatalog.reload();
+  }
+
+  /** Parameters of the page asked for: a failure of a new page or filter is shown, a poll's is not. */
+  private readonly catalogRequest = computed(
+    () =>
+      `${this.selectedCategory()}|${this.statusFilter()}|${this.appliedSearch()}|${this.sort()}|${this.requestedPage()}|${this.pageSize()}`,
+  );
+
+  /**
+   * The last page that arrived, kept while the next one loads and when a background read fails,
+   * so the list neither flickers nor gives way to the error state.
+   */
+  private readonly catalogState = retainedResource(
+    this.catalog,
+    this.courseId,
+    this.catalogRequest,
+  );
+  private readonly loaded = this.catalogState.value;
 
   /** Offers of the page shown, empty while nothing arrived or the request failed. */
   readonly offers = computed(() => (this.loaded()?.content ?? []).map(mapOffer));
@@ -500,7 +545,9 @@ export class CatalogManagePageComponent {
   readonly total = computed(() => this.loaded()?.page.totalElements ?? 0);
 
   /** Whole page renders the forbidden state instead of its content when true. */
-  readonly forbidden = computed(() => !this.canEdit() || isMarketForbidden(this.catalog.error()));
+  readonly forbidden = computed(
+    () => !this.canEdit() || isMarketForbidden(this.catalogState.initialError()),
+  );
 
   /** Spinner only before the first answer: a reload keeps the page in place. */
   readonly loadingFirstTime = computed(() => this.catalog.isLoading() && !this.loaded());
@@ -509,7 +556,7 @@ export class CatalogManagePageComponent {
   protected readonly catalogEmpty = computed(() => this.total() === 0 && !this.hasFilters());
 
   readonly errorMessage = computed(() => {
-    const error = this.catalog.error();
+    const error = this.catalogState.initialError();
     if (!error || isMarketForbidden(error)) return undefined;
     this.i18n.lang();
     return marketErrorMessage(
@@ -531,14 +578,62 @@ export class CatalogManagePageComponent {
       () => (this.catalog.hasValue() ? this.catalog.value().page.totalElements : undefined),
       () => this.pageSize(),
     );
-    // The reloaded catalog is what proves a toggle took effect: only then are its offers free again.
+    // A reloaded catalog proves a toggle took effect, but only one that started after the write: a
+    // poll read that was already running lands the old value and must not free the offers. A read
+    // that failed proves nothing either: the list still shows the pre-write state.
     effect(() => {
-      if (!this.catalog.isLoading() && untracked(() => this.awaitingReload().size > 0)) {
-        untracked(() => this.awaitingReload.set(new Set()));
-      }
+      if (this.catalog.isLoading()) return;
+      const failed = this.catalog.error();
+      untracked(() => {
+        if (
+          this.awaitingReload().size === 0 ||
+          this.catalogReloadsStarted <= this.catalogReloadsAtWrite
+        ) {
+          return;
+        }
+        this.refreshFailed.set(!!failed);
+        if (!failed) this.awaitingReload.set(new Set());
+      });
     });
     const timer = setInterval(() => this.now.set(new Date()), CLOCK_TICK_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    // Offers published, edited or sold elsewhere show up without pressing F5.
+    pollEvery(() => this.pollAll(), { intervalMs: MANAGE_LIST_POLL_MS });
+  }
+
+  /** Everything the page reads: the list, the filter counts and the overview strip. */
+  private liveResources(): ReloadableResource[] {
+    return [
+      this.countedCatalog,
+      ...this.statusTotals,
+      ...this.typeTotals,
+      this.publishedResource,
+      this.pausedResource,
+      this.weekSales,
+      this.openGoals,
+    ];
+  }
+
+  /**
+   * One background tick: reads again only what is idle, so a slow read (the sales summary, say)
+   * never keeps the rest of the page from refreshing.
+   */
+  private pollAll(): void {
+    this.liveResources()
+      .filter(resource => !resource.isLoading())
+      .forEach(resource => resource.reload());
+  }
+
+  /** Reads everything again; a read already running is asked once more when it ends. */
+  private reloadAll(): void {
+    for (const resource of this.liveResources()) {
+      // One failing resource must not skip the others nor the confirmation of the write.
+      try {
+        reloadAfterWrite(resource, this.injector);
+      } catch (error) {
+        this.logger.error('Could not read a catalog resource again after a write', error);
+      }
+    }
   }
 
   private stateOf(offer: CourseCatalogManageOffer): OfferPublicationState {
@@ -557,7 +652,11 @@ export class CatalogManagePageComponent {
   /** What the store sold in the last seven days. */
   private readonly weekSales = this.manageService.salesSummaryResource(() => {
     const courseId = this.editableCourseId();
-    return courseId ? { courseId, ...lastWeek(new Date()) } : undefined;
+    return courseId ? { courseId, ...this.weekRange() } : undefined;
+  });
+  /** The seven days up to today; it changes only when the day does, so a tick of `now` is not a new read. */
+  private readonly weekRange = computed(() => lastWeek(this.now()), {
+    equal: (a, b) => a.from === b.from && a.to === b.to,
   });
   /** The goal that is open now, if any: one page of one. */
   private readonly openGoals = this.goalsService.list(
@@ -567,21 +666,31 @@ export class CatalogManagePageComponent {
     () => 1,
   );
 
-  protected readonly publishedTotal = computed(() =>
-    this.publishedResource.hasValue() ? this.publishedResource.value().page.totalElements : null,
+  /**
+   * The overview reads keep their last answer through a failed background read and through the
+   * new sales window at midnight, so the strip never flashes empty.
+   */
+  private readonly publishedState = retainedResource(this.publishedResource, this.courseId);
+  private readonly pausedState = retainedResource(this.pausedResource, this.courseId);
+  private readonly weekSalesState = retainedResource(this.weekSales, this.courseId);
+  private readonly openGoalState = retainedResource(this.openGoals, this.courseId);
+
+  protected readonly publishedTotal = computed(
+    () => this.publishedState.value()?.page.totalElements ?? null,
   );
-  protected readonly pausedTotal = computed(() =>
-    this.pausedResource.hasValue() ? this.pausedResource.value().page.totalElements : null,
+  protected readonly pausedTotal = computed(
+    () => this.pausedState.value()?.page.totalElements ?? null,
   );
-  protected readonly weeklyOrders = computed(() =>
-    this.weekSales.hasValue() ? this.weekSales.value().confirmedOrders : null,
+  protected readonly weeklyOrders = computed(
+    () => this.weekSalesState.value()?.confirmedOrders ?? null,
   );
-  protected readonly weeklyCoins = computed(() =>
-    this.weekSales.hasValue() ? this.weekSales.value().totalCoinsSpent : null,
+  protected readonly weeklyCoins = computed(
+    () => this.weekSalesState.value()?.totalCoinsSpent ?? null,
   );
   protected readonly overviewGoal = computed((): MarketOverviewGoal | null | undefined => {
-    if (!this.openGoals.hasValue()) return undefined;
-    const goal = this.openGoals.value().content[0];
+    const page = this.openGoalState.value();
+    if (!page) return undefined;
+    const goal = page.content[0];
     return goal
       ? {
           percent: goal.progressPercent,
@@ -607,8 +716,13 @@ export class CatalogManagePageComponent {
       status: () => value,
     }),
   );
-  /** Kept while the counts of another type load, so the options do not flash to zero. */
-  private readonly statusCounts = this.statusTotals.map(total => lastLoaded(total, this.courseId));
+  /** Kept while the counts of another type load or a background read fails, so the options do not flash to zero. */
+  private readonly statusCounts = this.statusTotals.map(total =>
+    retainedResource(total, this.courseId, () => this.selectedCategory()),
+  );
+  private readonly typeCounts = this.typeTotals.map(total =>
+    retainedResource(total, this.courseId),
+  );
 
   /**
    * Type filter, each option with how many offers of that type the catalog holds. AI credits only
@@ -617,8 +731,7 @@ export class CatalogManagePageComponent {
   readonly typeOptions = computed((): GenericFilterChipOption[] => {
     this.i18n.lang();
     return CATEGORY_IDS.flatMap((value, index) => {
-      const total = this.typeTotals[index];
-      const count = total.hasValue() ? total.value().page.totalElements : 0;
+      const count = this.typeCounts[index].value()?.page.totalElements ?? 0;
       const sellsOnDemand = value === 'AI_CREDITS' || value === 'ROBOT_SKIN';
       if (sellsOnDemand && count === 0 && this.selectedCategory() !== value) return [];
       return [{ value, label: this.i18n.t(`marketplace.professor.store.type.${value}`), count }];
@@ -697,7 +810,7 @@ export class CatalogManagePageComponent {
     return STATUS_VALUES.map((value, index) => ({
       value,
       label: this.i18n.t(`marketplace.manage.status.${value}`),
-      count: this.statusCounts[index]()?.page.totalElements ?? 0,
+      count: this.statusCounts[index].value()?.page.totalElements ?? 0,
     }));
   });
 
@@ -736,6 +849,24 @@ export class CatalogManagePageComponent {
 
   /** Offers whose request succeeded but whose reloaded catalog has not arrived yet. */
   private readonly awaitingReload = signal<ReadonlySet<number>>(new Set());
+
+  /** Catalog reads started by `reload()`: the poll, a write, or a read queued behind a load. */
+  private catalogReloadsStarted = 0;
+
+  /** `catalogReloadsStarted` when the last write succeeded: only a later read proves it. */
+  private catalogReloadsAtWrite = 0;
+
+  /** Whether the last counted read after a write failed: the offers stay locked and say why. */
+  private readonly refreshFailed = signal(false);
+
+  /**
+   * Why offers stay locked: the retained page hides a failed background read, so this stays on
+   * screen for as long as the lock lasts. The full error state already explains itself.
+   */
+  readonly refreshNotice = computed(
+    () =>
+      this.awaitingReload().size > 0 && this.refreshFailed() && !this.catalogState.initialError(),
+  );
 
   /** Offers that must not be toggled again: `offers()` may still hold their pre-change value. */
   readonly toggling = computed(() => new Set([...this.inFlight(), ...this.awaitingReload()]));
@@ -812,6 +943,13 @@ export class CatalogManagePageComponent {
     this.pauseCandidate.set(null);
   }
 
+  /** Keeps an offer busy until a catalog read that started after its write has landed. */
+  private awaitReload(offerId: number): void {
+    this.catalogReloadsAtWrite = this.catalogReloadsStarted;
+    this.refreshFailed.set(false);
+    this.awaitingReload.update(current => new Set(current).add(offerId));
+  }
+
   /** Pauses or activates an offer in place, then reloads the catalog and says what happened. */
   private applyToggle(offerId: number): void {
     const offer = this.offers().find(candidate => candidate.id === offerId);
@@ -822,12 +960,9 @@ export class CatalogManagePageComponent {
     this.setToggling(offerId, true);
     this.manageService.update(this.courseId(), offerId, togglePayload(offer, active)).subscribe({
       next: () => {
-        this.awaitingReload.update(current => new Set(current).add(offerId));
+        this.awaitReload(offerId);
         this.setToggling(offerId, false);
-        this.catalog.reload();
-        this.statusTotals.forEach(total => total.reload());
-        this.publishedResource.reload();
-        this.pausedResource.reload();
+        this.reloadAll();
         if (active) {
           this.toast.success(
             this.i18n.t('marketplace.manage.backInStore', { name: offer.customName }),
@@ -896,12 +1031,9 @@ export class CatalogManagePageComponent {
       })
       .subscribe({
         next: () => {
-          this.awaitingReload.update(current => new Set(current).add(offer.id));
+          this.awaitReload(offer.id);
           this.setToggling(offer.id, false);
-          this.catalog.reload();
-          this.statusTotals.forEach(total => total.reload());
-          this.publishedResource.reload();
-          this.pausedResource.reload();
+          this.reloadAll();
           this.toast.success(
             this.i18n.t('marketplace.manage.backInStore', { name: offer.customName }),
           );

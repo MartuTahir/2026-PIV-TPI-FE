@@ -32,7 +32,7 @@ Before this change every prize that was not coins was read as an item. A chest w
 
 ## Step editor: adding XP (`ui/chest-editor`)
 
-- `CHEST_XP_PRIZES_ENABLED` (`data-access/chest-xp-prizes.flag.ts`) reads `environment.chestXpPrizesEnabled` (on in `environment.ts` and the previews, off in production). It only shows the card; a saved XP prize is loaded and shown either way.
+- `CHEST_XP_PRIZES_ENABLED` (`data-access/chest-xp-prizes.flag.ts`) reads `environment.chestXpPrizesEnabled` (on in every `environment*.ts`, production included). It only shows the card; a saved XP prize is loaded and shown either way.
 - The prizes step shows an "XP" card under the coins one, also when the course has no offers: the `xp` sprite, the amount (digits, `maxlength` from `MAX_CHEST_XP_PRIZE`) and "Agregar XP", the same primary button as "Agregar monedas".
 - The rarity is suggested as for coins (DEC-031), one XP judged as one coin: the field hint shows "Rareza sugerida: …" for the typed amount at the current price, and the professor moves the prize later in the rarities step if needed. An invalid amount shows "Ingresá un número entero de 1 a 999.999.". The form is `novalidate`, so the browser does not answer first.
 - `addChestEditorXpPrize(form, amount)` adds it at the end in its suggested rarity (Común with no suggestion while the price is not valid) and `isCustomRarity: false`; the same amount can be added twice. `parseChestXpAmount` validates what is typed.
@@ -52,7 +52,7 @@ Before this change every prize that was not coins was read as an item. A chest w
 
 ## Decisions (2026-11-18)
 
-1. A front flag, `chestXpPrizesEnabled` in `environment*.ts` (off in production), gates the professor's XP card. It is turned on together with the backend flag.
+1. A front flag, `chestXpPrizesEnabled` in `environment*.ts` (on everywhere, production included), gates the professor's XP card. The backend flag (`market.chests.xp-prizes.enabled`) is off by default, so a professor sees the card but saving gets a 400 until Market turns it on.
 2. An XP prize gets a suggested rarity as a coins prize does, one XP judged as one coin; the card asks only for the amount.
 3. The front builds the prize label from `xpAmount` with an i18n key, as for coins.
 4. No wallet flight and no reloads for XP.

@@ -20,6 +20,7 @@ import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { SEARCH_DEBOUNCE_MS } from '../../data-access/catalog-paging';
 import { searchable } from '../../data-access/catalog-search';
+import { MANAGE_LIST_POLL_MS } from '../../data-access/market-list-live-refresh';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import { CatalogManagePageComponent } from './catalog-manage-page.component';
 
@@ -687,6 +688,286 @@ describe('CatalogManagePageComponent', () => {
       page.now.set(new Date(Date.UTC(2026, 9, 4, 15, 0, 0)));
       fixture.detectChanges();
       expect(text()).toContain('Vencida');
+    });
+  });
+
+  describe('live refresh', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('reads the catalog again on every tick, so offers changed elsewhere show up without F5', async () => {
+      // Only the intervals are fake: `settle` waits on real timeouts.
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      await renderOffers();
+      expect(offerCards().length).toBe(3);
+
+      served = [...managementOffers, ...extraShields(1)];
+      vi.advanceTimersByTime(MANAGE_LIST_POLL_MS);
+      await settle();
+
+      expect(offerCards().length).toBe(4);
+    });
+
+    const isSales = (request: HttpRequest<unknown>): boolean =>
+      request.url.includes('/sales/summary');
+    const isOpenGoals = (request: HttpRequest<unknown>): boolean =>
+      /\/goals(\?|$)/.test(request.url);
+
+    /** Moves the fake interval one poll ahead and lets the page ask. */
+    async function nextPoll(): Promise<void> {
+      vi.advanceTimersByTime(MANAGE_LIST_POLL_MS);
+      fixture.detectChanges();
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+    }
+
+    it('keeps an offer busy when a poll read that started before its pause lands afterwards', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      await renderOffers();
+      await nextPoll();
+      const stale = http.match(isCatalogRead);
+      expect(stale.some(read => isListRead(read.request))).toBe(true);
+
+      menuEntry(cardOf('Escudo Arcano'), 'Pausar')?.click();
+      fixture.detectChanges();
+      buttonNamed('Pausar oferta')?.click();
+      fixture.detectChanges();
+      http.expectOne(`${CATALOG_URL}/101`).flush({ ...managementOffers[0], active: false });
+      fixture.detectChanges();
+
+      // The read that was already running lands the old value: it proves nothing about the pause.
+      stale.forEach(answer);
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+      expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBe('true');
+
+      // The read asked after the write is the one that frees it.
+      served = [{ ...managementOffers[0], active: false }, ...managementOffers.slice(1)];
+      await settle();
+      expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBeNull();
+    });
+
+    it('keeps reading the rest of the page while one read is still slow', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      await renderOffers();
+      await nextPoll();
+      http.match(isCatalogRead).forEach(answer);
+      // The sales summary never answers; its read stays open.
+      expect(http.match(isSales).length).toBe(1);
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+
+      await nextPoll();
+
+      const reads = http.match(isCatalogRead);
+      expect(reads.some(read => isListRead(read.request))).toBe(true);
+      expect(http.match(isSales).length).toBe(0);
+      reads.forEach(answer);
+    });
+
+    it('reads the open goal of the overview again on every tick', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      await renderOffers();
+
+      await nextPoll();
+
+      expect(http.match(isOpenGoals).length).toBe(1);
+      http.match(isCatalogRead).forEach(answer);
+    });
+
+    it('keeps an offer busy when the poll starts a read just before the pause answers', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      await renderOffers();
+      menuEntry(cardOf('Escudo Arcano'), 'Pausar')?.click();
+      fixture.detectChanges();
+      buttonNamed('Pausar oferta')?.click();
+      fixture.detectChanges();
+      const pause = http.expectOne(`${CATALOG_URL}/101`);
+
+      // The tick starts its reads and the answer of the pause comes before the next change detection.
+      vi.advanceTimersByTime(MANAGE_LIST_POLL_MS);
+      pause.flush({ ...managementOffers[0], active: false });
+      fixture.detectChanges();
+
+      http.match(isCatalogRead).forEach(answer);
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+      expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBe('true');
+
+      served = [{ ...managementOffers[0], active: false }, ...managementOffers.slice(1)];
+      await settle();
+      expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBeNull();
+    });
+
+    it('keeps an offer busy when the stale poll read and the pause answer back to back', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      await renderOffers();
+      await nextPoll();
+      const stale = http.match(isCatalogRead);
+      menuEntry(cardOf('Escudo Arcano'), 'Pausar')?.click();
+      fixture.detectChanges();
+      buttonNamed('Pausar oferta')?.click();
+      fixture.detectChanges();
+      const pause = http.expectOne(`${CATALOG_URL}/101`);
+
+      // Both answers arrive before any change detection, the stale read first.
+      stale.forEach(answer);
+      pause.flush({ ...managementOffers[0], active: false });
+      fixture.detectChanges();
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+      expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBe('true');
+
+      served = [{ ...managementOffers[0], active: false }, ...managementOffers.slice(1)];
+      await settle();
+      expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBeNull();
+    });
+
+    /** Pauses offer 101 and answers the read that follows the write with a 502. */
+    async function pauseWithFailingFollowUp(): Promise<void> {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      await renderOffers();
+      menuEntry(cardOf('Escudo Arcano'), 'Pausar')?.click();
+      fixture.detectChanges();
+      buttonNamed('Pausar oferta')?.click();
+      fixture.detectChanges();
+      http.expectOne(`${CATALOG_URL}/101`).flush({ ...managementOffers[0], active: false });
+      fixture.detectChanges();
+      failCatalogReads();
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+    }
+
+    function failCatalogReads(status = 502): void {
+      http
+        .match(isCatalogRead)
+        .forEach(read => read.flush('down', { status, statusText: 'Failure' }));
+    }
+
+    const refreshNotice = (): HTMLElement | null => element().querySelector('.refresh-notice');
+
+    it('keeps an offer busy when the follow-up read fails, saying why until a read succeeds', async () => {
+      await pauseWithFailingFollowUp();
+
+      // The list still shows the pre-write state, so the offer stays locked and the page says why.
+      expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBe('true');
+      expect(refreshNotice()?.textContent).toContain('El cambio se guardó');
+
+      // The notice lasts as long as the lock: later failed polls keep it, they do not need a toast.
+      await nextPoll();
+      failCatalogReads();
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+      expect(refreshNotice()).not.toBeNull();
+
+      served = [{ ...managementOffers[0], active: false }, ...managementOffers.slice(1)];
+      await nextPoll();
+      await settle();
+      expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBeNull();
+      expect(refreshNotice()).toBeNull();
+    });
+
+    it('does not add the notice to the full error state of a new filter that fails', async () => {
+      await pauseWithFailingFollowUp();
+      expect(refreshNotice()).not.toBeNull();
+
+      fixture.componentInstance.statusFilter.set('PAUSED');
+      fixture.detectChanges();
+      await new Promise(resolve => setTimeout(resolve));
+      failCatalogReads(500);
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+
+      expect(text()).toContain('No pudimos cargar');
+      expect(refreshNotice()).toBeNull();
+    });
+
+    /** Answers every read of the overview and the catalog with a 502, a transient failure. */
+    function failEverything(): void {
+      http
+        .match(request => isCatalogRead(request) || isSales(request) || isOpenGoals(request))
+        .forEach(read => read.flush('down', { status: 502, statusText: 'Bad Gateway' }));
+    }
+
+    /** What the overview strip shows, read from the page. */
+    function overview(): { orders: number | null; coins: number | null; goal: number | undefined } {
+      const page = fixture.componentInstance as unknown as {
+        weeklyOrders(): number | null;
+        weeklyCoins(): number | null;
+        overviewGoal(): { percent: number } | null | undefined;
+      };
+      return {
+        orders: page.weeklyOrders(),
+        coins: page.weeklyCoins(),
+        goal: page.overviewGoal()?.percent,
+      };
+    }
+
+    it('keeps the last page, the filter counts and the overview when a background read fails', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      await renderOffers();
+
+      // A first tick brings real figures into the overview.
+      await nextPoll();
+      http.match(isCatalogRead).forEach(answer);
+      http
+        .match(isSales)
+        .forEach(read => read.flush({ confirmedOrders: 7, totalCoinsSpent: 1200 }));
+      http.match(isOpenGoals).forEach(read =>
+        read.flush({
+          content: [{ progressPercent: 40, confirmedAmount: 40, targetAmount: 100 }],
+          page: { number: 0, size: 1, totalElements: 1, totalPages: 1 },
+        }),
+      );
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+      expect(overview()).toEqual({ orders: 7, coins: 1200, goal: 40 });
+      const typesBefore = filterLabels('Tipo');
+
+      // The next tick fails everywhere: nothing on screen changes.
+      await nextPoll();
+      failEverything();
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+
+      expect(text()).not.toContain('No pudimos cargar el catálogo');
+      expect(offerCards().length).toBe(3);
+      expect(filterLabels('Estado')[1]).toBe('Activas (1)');
+      expect(filterLabels('Tipo')).toEqual(typesBefore);
+      expect(overview()).toEqual({ orders: 7, coins: 1200, goal: 40 });
+    });
+
+    it('keeps the page when a background read answers 403, instead of the forbidden state', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      await renderOffers();
+
+      await nextPoll();
+      http
+        .match(isCatalogRead)
+        .forEach(read => read.flush('no', { status: 403, statusText: 'Forbidden' }));
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+
+      expect(element().querySelector('app-manage-forbidden-state')).toBeNull();
+      expect(offerCards().length).toBe(3);
+    });
+
+    it('asks for a new sales window when the day changes, not when the clock ticks', async () => {
+      // At midday a minute later is the same day, whenever the test runs.
+      const midday = new Date();
+      midday.setHours(12, 0, 0, 0);
+      vi.useFakeTimers({ toFake: ['Date'], now: midday });
+      await renderOffers();
+      const page = fixture.componentInstance;
+
+      page.now.set(new Date(page.now().getTime() + 60_000));
+      fixture.detectChanges();
+      await new Promise(resolve => setTimeout(resolve));
+      expect(http.match(isSales).length).toBe(0);
+
+      page.now.set(new Date(page.now().getTime() + 3 * 24 * 60 * 60 * 1000));
+      fixture.detectChanges();
+      await new Promise(resolve => setTimeout(resolve));
+      expect(http.match(isSales).length).toBe(1);
     });
   });
 

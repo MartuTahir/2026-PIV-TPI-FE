@@ -35,7 +35,7 @@ The coins arrive a few seconds after the order is `CONFIRMED`: Market asks Accou
 
 ## Classic form (`ui/chest-form`)
 
-- `CHEST_COIN_PRIZES_ENABLED` (`data-access/chest-coin-prizes.flag.ts`) reads `environment.chestCoinPrizesEnabled` (on in `environment.ts`, off in production). It only shows "Agregar premio de monedas"; a saved coins prize is loaded and shown as one either way.
+- `CHEST_COIN_PRIZES_ENABLED` (`data-access/chest-coin-prizes.flag.ts`) reads `environment.chestCoinPrizesEnabled` (on in every `environment*.ts`, production included). It only shows "Agregar premio de monedas"; a saved coins prize is loaded and shown as one either way.
 - A coins row (`PrizeFormEntry.kind === 'COINS'`) shows the coin and an amount field (digits, `maxlength` from `MAX_CHEST_COIN_PRIZE`) instead of the offer select; rarity, suggested rarity and probability work as for an item, with `coinAmount` as the value.
 - The amount is required, 1 to 999 999. A chest with only coins prizes has prizes.
 - It is sent as `{ rewardKind: 'COINS', coinAmount, rarity }`; item rows without an offer are still left out, so `prizes[i]` counts the sent rows only.
@@ -60,7 +60,7 @@ The drawn prize (`drawnPrize`) is only shown by the chest opening, from the orde
 
 ## Decisions (2026-11-01)
 
-1. A front flag, `chestCoinPrizesEnabled` in `environment*.ts` (off in production), gates the professor's coins option. It is turned on together with the backend flag.
+1. A front flag, `chestCoinPrizesEnabled` in `environment*.ts` (on everywhere, production included), gates the professor's coins option. The backend flag (`market.chests.coin-prizes.enabled`) is off by default, so a professor sees the option but saving gets a 400 until Market turns it on.
 2. The classic form (`ui/chest-form`) comes first; the step editor (`ui/chest-editor`) follows.
 3. The front builds the prize label from `coinAmount` with an i18n key, instead of showing the backend's Spanish `name` / `rewardName`.
 
