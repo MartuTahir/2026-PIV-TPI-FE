@@ -822,6 +822,30 @@ describe('CatalogManagePageComponent', () => {
       expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBeNull();
     });
 
+    it('keeps an offer busy when the follow-up read fails, until a later read succeeds', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      await renderOffers();
+      menuEntry(cardOf('Escudo Arcano'), 'Pausar')?.click();
+      fixture.detectChanges();
+      buttonNamed('Pausar oferta')?.click();
+      fixture.detectChanges();
+      http.expectOne(`${CATALOG_URL}/101`).flush({ ...managementOffers[0], active: false });
+      fixture.detectChanges();
+
+      // The read that follows the write fails: the list still shows the pre-write state.
+      http
+        .match(isCatalogRead)
+        .forEach(read => read.flush('down', { status: 502, statusText: 'Bad Gateway' }));
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+      expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBe('true');
+
+      served = [{ ...managementOffers[0], active: false }, ...managementOffers.slice(1)];
+      await nextPoll();
+      await settle();
+      expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBeNull();
+    });
+
     /** Answers every read of the overview and the catalog with a 502, a transient failure. */
     function failEverything(): void {
       http

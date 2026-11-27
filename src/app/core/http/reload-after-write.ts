@@ -20,10 +20,19 @@ const waiting = new WeakSet<ReloadableResource>();
  */
 export function reloadAfterWrite(resource: ReloadableResource, injector: Injector): void {
   if (resource.reload() || !untracked(resource.isLoading) || waiting.has(resource)) return;
+  // A late write answer can arrive after its component is gone: a destroyed injector refuses `get`
+  // (NG0205) and `onDestroy` (NG0911), and an `effect` would have nowhere to live.
+  let destroyRef: DestroyRef;
+  try {
+    destroyRef = injector.get(DestroyRef);
+  } catch {
+    return;
+  }
+  if (destroyRef.destroyed) return;
   waiting.add(resource);
   // A watcher that dies with its injector, even before it first runs, must not leave the resource
   // marked as waiting.
-  const forget = injector.get(DestroyRef).onDestroy(() => waiting.delete(resource));
+  const forget = destroyRef.onDestroy(() => waiting.delete(resource));
   const watcher = effect(
     () => {
       if (resource.isLoading()) return;

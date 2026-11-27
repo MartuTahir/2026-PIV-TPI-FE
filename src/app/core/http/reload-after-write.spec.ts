@@ -114,4 +114,23 @@ describe('reloadAfterWrite', () => {
 
     expect(resource.reload).toHaveBeenCalledTimes(1);
   });
+
+  it('anInjectorAlreadyDestroyed_isIgnoredWithoutThrowing', () => {
+    const resource = fakeResource(true);
+    const gone = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+    gone.destroy();
+
+    expect(() => reloadAfterWrite(resource, gone)).not.toThrow();
+    resource.isLoading.set(false);
+    TestBed.tick();
+    expect(resource.isLoading()).toBe(false);
+
+    // Nothing was left marked as waiting: a live injector still gets its follow-up read.
+    resource.isLoading.set(true);
+    reloadAfterWrite(resource, TestBed.inject(Injector));
+    resource.isLoading.set(false);
+    TestBed.tick();
+
+    expect(resource.isLoading()).toBe(true);
+  });
 });

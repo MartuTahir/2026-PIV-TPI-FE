@@ -237,7 +237,7 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
             [title]="'marketplace.manage.loadFailedTitle' | t"
             [description]="message"
             [retryLabel]="'marketplace.manage.retry' | t"
-            (retry)="catalog.reload()"
+            (retry)="retryCatalog()"
           />
         } @else if (catalogEmpty()) {
           <generic-empty-state
@@ -504,6 +504,11 @@ export class CatalogManagePageComponent {
     },
   };
 
+  /** Retry of the error state: counted like every other catalog read, so a pending toggle unlocks. */
+  retryCatalog(): void {
+    this.countedCatalog.reload();
+  }
+
   /** Parameters of the page asked for: a failure of a new page or filter is shown, a poll's is not. */
   private readonly catalogRequest = computed(
     () =>
@@ -562,9 +567,10 @@ export class CatalogManagePageComponent {
       () => this.pageSize(),
     );
     // A reloaded catalog proves a toggle took effect, but only one that started after the write: a
-    // poll read that was already running lands the old value and must not free the offers.
+    // poll read that was already running lands the old value and must not free the offers. A read
+    // that failed proves nothing either: the list still shows the pre-write state.
     effect(() => {
-      if (this.catalog.isLoading()) return;
+      if (this.catalog.isLoading() || this.catalog.error()) return;
       untracked(() => {
         if (
           this.awaitingReload().size > 0 &&
