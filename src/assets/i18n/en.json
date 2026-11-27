@@ -9688,7 +9688,7 @@
       "loadOfferFallback": "We could not read the offer from the course catalog.",
       "toggleFallback": "We could not update the offer.",
       "refreshFailedTitle": "The change was saved, but the list did not refresh",
-      "refreshFailedDetail": "The offer stays locked until the catalog loads again, which is retried every 30 seconds.",
+      "refreshFailedDetail": "Offers you just changed stay locked until the catalog loads again. It is retried automatically.",
       "backInStore": "\"{{ name }}\" is back in the shop.",
       "removedFromStore": "\"{{ name }}\" was taken off the shop. Those who already bought it keep it.",
       "cohortFallback": "the course",

@@ -34,6 +34,7 @@ import { RegionalFormatService } from '../../../../core/format';
 import { ReloadableResource, reloadAfterWrite } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import {
@@ -206,6 +207,16 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
             <generic-button variant="ghost" size="sm" (click)="retryContext()">
               {{ 'marketplace.manage.retry' | t }}
             </generic-button>
+          </generic-callout>
+        }
+
+        @if (refreshNotice()) {
+          <generic-callout
+            class="refresh-notice"
+            tone="danger"
+            [title]="'marketplace.manage.refreshFailedTitle' | t"
+          >
+            <p>{{ 'marketplace.manage.refreshFailedDetail' | t }}</p>
           </generic-callout>
         }
 
@@ -434,6 +445,7 @@ export class CatalogManagePageComponent {
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
   private readonly toast = inject(ToastService);
+  private readonly logger = inject(LoggerService);
   private readonly context = inject(CourseMarketContextService);
   private readonly goalsService = inject(CourseGoalsManageService);
   private readonly injector = inject(Injector);
@@ -579,16 +591,8 @@ export class CatalogManagePageComponent {
         ) {
           return;
         }
-        if (!failed) {
-          this.awaitingReload.set(new Set());
-        } else if (!this.refreshFailureShown) {
-          // The retained page hides the failure, so say why the offer stays locked (once per write).
-          this.refreshFailureShown = true;
-          this.toast.warning(
-            this.i18n.t('marketplace.manage.refreshFailedTitle'),
-            this.i18n.t('marketplace.manage.refreshFailedDetail'),
-          );
-        }
+        this.refreshFailed.set(!!failed);
+        if (!failed) this.awaitingReload.set(new Set());
       });
     });
     const timer = setInterval(() => this.now.set(new Date()), CLOCK_TICK_MS);
@@ -622,7 +626,14 @@ export class CatalogManagePageComponent {
 
   /** Reads everything again; a read already running is asked once more when it ends. */
   private reloadAll(): void {
-    this.liveResources().forEach(resource => reloadAfterWrite(resource, this.injector));
+    for (const resource of this.liveResources()) {
+      // One failing resource must not skip the others nor the confirmation of the write.
+      try {
+        reloadAfterWrite(resource, this.injector);
+      } catch (error) {
+        this.logger.error('Could not read a catalog resource again after a write', error);
+      }
+    }
   }
 
   private stateOf(offer: CourseCatalogManageOffer): OfferPublicationState {
@@ -845,8 +856,17 @@ export class CatalogManagePageComponent {
   /** `catalogReloadsStarted` when the last write succeeded: only a later read proves it. */
   private catalogReloadsAtWrite = 0;
 
-  /** Whether the failed follow-up read of the last write was already told to the professor. */
-  private refreshFailureShown = false;
+  /** Whether the last counted read after a write failed: the offers stay locked and say why. */
+  private readonly refreshFailed = signal(false);
+
+  /**
+   * Why offers stay locked: the retained page hides a failed background read, so this stays on
+   * screen for as long as the lock lasts. The full error state already explains itself.
+   */
+  readonly refreshNotice = computed(
+    () =>
+      this.awaitingReload().size > 0 && this.refreshFailed() && !this.catalogState.initialError(),
+  );
 
   /** Offers that must not be toggled again: `offers()` may still hold their pre-change value. */
   readonly toggling = computed(() => new Set([...this.inFlight(), ...this.awaitingReload()]));
@@ -926,7 +946,7 @@ export class CatalogManagePageComponent {
   /** Keeps an offer busy until a catalog read that started after its write has landed. */
   private awaitReload(offerId: number): void {
     this.catalogReloadsAtWrite = this.catalogReloadsStarted;
-    this.refreshFailureShown = false;
+    this.refreshFailed.set(false);
     this.awaitingReload.update(current => new Set(current).add(offerId));
   }
 

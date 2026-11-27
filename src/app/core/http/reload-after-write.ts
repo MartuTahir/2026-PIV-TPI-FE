@@ -6,6 +6,9 @@ export interface ReloadableResource {
   reload(): boolean;
 }
 
+/** `RuntimeError.code` of NG0205, which Angular does not export. */
+const INJECTOR_ALREADY_DESTROYED = -205;
+
 /** Resources already waiting for their load to end: a second write must not queue a second read. */
 const waiting = new WeakSet<ReloadableResource>();
 
@@ -26,8 +29,9 @@ export function reloadAfterWrite(resource: ReloadableResource, injector: Injecto
   try {
     destroyRef = injector.get(DestroyRef);
   } catch (error) {
-    // Only the destroyed injector is expected here; anything else must not vanish silently.
-    if (error instanceof Error && error.message.includes('NG0205')) return;
+    // Only the destroyed injector is expected here (Angular's INJECTOR_ALREADY_DESTROYED, -205);
+    // anything else must not vanish silently, so it goes on to the caller.
+    if ((error as { code?: number }).code === INJECTOR_ALREADY_DESTROYED) return;
     throw error;
   }
   if (destroyRef.destroyed) return;

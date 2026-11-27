@@ -822,40 +822,63 @@ describe('CatalogManagePageComponent', () => {
       expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBeNull();
     });
 
-    it('keeps an offer busy when the follow-up read fails, until a later read succeeds', async () => {
+    /** Pauses offer 101 and answers the read that follows the write with a 502. */
+    async function pauseWithFailingFollowUp(): Promise<void> {
       vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
       await renderOffers();
-      const warning = vi.spyOn(TestBed.inject(ToastService), 'warning');
       menuEntry(cardOf('Escudo Arcano'), 'Pausar')?.click();
       fixture.detectChanges();
       buttonNamed('Pausar oferta')?.click();
       fixture.detectChanges();
       http.expectOne(`${CATALOG_URL}/101`).flush({ ...managementOffers[0], active: false });
       fixture.detectChanges();
-
-      // The read that follows the write fails: the list still shows the pre-write state.
-      http
-        .match(isCatalogRead)
-        .forEach(read => read.flush('down', { status: 502, statusText: 'Bad Gateway' }));
+      failCatalogReads();
       await new Promise(resolve => setTimeout(resolve));
       fixture.detectChanges();
+    }
+
+    function failCatalogReads(status = 502): void {
+      http
+        .match(isCatalogRead)
+        .forEach(read => read.flush('down', { status, statusText: 'Failure' }));
+    }
+
+    const refreshNotice = (): HTMLElement | null => element().querySelector('.refresh-notice');
+
+    it('keeps an offer busy when the follow-up read fails, saying why until a read succeeds', async () => {
+      await pauseWithFailingFollowUp();
+
+      // The list still shows the pre-write state, so the offer stays locked and the page says why.
       expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBe('true');
-      // The retained page hides the failure, so the professor is told why the offer stays locked.
-      expect(warning).toHaveBeenCalledTimes(1);
+      expect(refreshNotice()?.textContent).toContain('El cambio se guardó');
 
-      // A poll that fails again does not repeat the notice.
+      // The notice lasts as long as the lock: later failed polls keep it, they do not need a toast.
       await nextPoll();
-      http
-        .match(isCatalogRead)
-        .forEach(read => read.flush('down', { status: 502, statusText: 'Bad Gateway' }));
+      failCatalogReads();
       await new Promise(resolve => setTimeout(resolve));
       fixture.detectChanges();
-      expect(warning).toHaveBeenCalledTimes(1);
+      expect(refreshNotice()).not.toBeNull();
 
       served = [{ ...managementOffers[0], active: false }, ...managementOffers.slice(1)];
       await nextPoll();
       await settle();
       expect(toggleTrigger(cardOf('Escudo Arcano'))?.getAttribute('aria-disabled')).toBeNull();
+      expect(refreshNotice()).toBeNull();
+    });
+
+    it('does not add the notice to the full error state of a new filter that fails', async () => {
+      await pauseWithFailingFollowUp();
+      expect(refreshNotice()).not.toBeNull();
+
+      fixture.componentInstance.statusFilter.set('PAUSED');
+      fixture.detectChanges();
+      await new Promise(resolve => setTimeout(resolve));
+      failCatalogReads(500);
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+
+      expect(text()).toContain('No pudimos cargar');
+      expect(refreshNotice()).toBeNull();
     });
 
     /** Answers every read of the overview and the catalog with a 502, a transient failure. */
